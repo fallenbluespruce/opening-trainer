@@ -1,6 +1,6 @@
 // What to play next. Practice handles rounds and repeats of missed positions; Lesson, Drill and
 // Session (session.ts) each decide which rounds to offer.
-import type { Line, Step } from './book.ts'
+import { whyCard, type Line, type Step } from './book.ts'
 
 export type Rng = () => number
 
@@ -9,14 +9,18 @@ export interface Round {
   line: Line
   start: number
   end: number
-  /** teach: step through with explanations. hints: play with hints. recall: play from memory. */
-  mode: 'teach' | 'hints' | 'recall'
+  /**
+   * teach: step through with explanations. hints: play with hints. recall: play from memory.
+   * punish: answer the opponent's mistake. why: a question about the purpose of the move at `start`.
+   */
+  mode: 'teach' | 'hints' | 'recall' | 'punish' | 'why'
   repeat?: boolean
 }
 
 export interface Missed {
   step: Step
   line: Line
+  why: boolean
 }
 
 const GAP = 1 // how many full rounds to wait before repeating a missed position
@@ -30,9 +34,9 @@ export abstract class Practice {
   fixed = new Set<string>()
   finishedLines: Line[] = []
   protected roundsPlayed = 0
-  /** Positions already asked from memory. */
+  /** Positions and questions already asked from memory. */
   protected asked = new Set<string>()
-  protected queue: { line: Line; ply: number; readyAt: number }[] = []
+  protected queue: { round: Round; id: string; readyAt: number }[] = []
   private repeats = new Map<string, number>()
   private missedThisStep = false
 
@@ -55,18 +59,27 @@ export abstract class Practice {
     return this.ply >= this.round.end
   }
 
+  /** A move and the question about it are remembered separately. */
+  private id(step: Step) {
+    return this.round.mode === 'why' ? whyCard(step) : step.card
+  }
+
   /** The current position was answered wrongly, or the answer was shown. */
   miss() {
     this.touch()
     const step = this.step
     if (!step || this.missedThisStep) return
     this.missedThisStep = true
-    this.asked.add(step.key)
-    this.missed.set(step.key, { step, line: this.round.line })
-    this.fixed.delete(step.key)
-    const times = this.repeats.get(step.key) ?? 0
-    if (times < MAX_REPEATS && !this.queue.some((q) => q.line.steps[q.ply].key === step.key))
-      this.queue.push({ line: this.round.line, ply: this.ply, readyAt: this.roundsPlayed + 1 + GAP })
+    const id = this.id(step)
+    const { line, mode } = this.round
+    this.asked.add(id)
+    this.missed.set(id, { step, line, why: mode === 'why' })
+    this.fixed.delete(id)
+    if ((this.repeats.get(id) ?? 0) < MAX_REPEATS && !this.queue.some((q) => q.id === id)) {
+      const alone = mode === 'why' || mode === 'punish'
+      const round: Round = alone ? { ...this.round, repeat: true } : { line, start: this.ply, end: this.ply + 1, mode: 'recall', repeat: true }
+      this.queue.push({ round, id, readyAt: this.roundsPlayed + 1 + GAP })
+    }
   }
 
   /** The expected move is now on the board (the learner's or the opponent's). */
@@ -74,17 +87,18 @@ export abstract class Practice {
     this.touch()
     const step = this.step
     if (!step) return
-    if (step.mine && this.round.mode === 'recall') {
-      this.asked.add(step.key)
-      if (!this.missedThisStep && this.missed.has(step.key)) {
-        this.fixed.add(step.key)
+    if (step.mine && this.round.mode !== 'teach' && this.round.mode !== 'hints') {
+      const id = this.id(step)
+      this.asked.add(id)
+      if (!this.missedThisStep && this.missed.has(id)) {
+        this.fixed.add(id)
         // Put right during normal play, so a separate repeat isn't needed.
-        this.queue = this.queue.filter((q) => q.line.steps[q.ply].key !== step.key)
+        this.queue = this.queue.filter((q) => q.id !== id)
       }
     }
     this.missedThisStep = false
     this.ply++
-    if (this.roundOver && this.round.end === this.round.line.steps.length && !this.round.repeat) this.finishedLines.push(this.round.line)
+    if (this.roundOver && this.round.mode !== 'why' && this.round.mode !== 'punish' && this.round.end === this.round.line.steps.length && !this.round.repeat) this.finishedLines.push(this.round.line)
   }
 
   /** Move on to the next round. Also used to finish a teaching round. */
@@ -102,10 +116,9 @@ export abstract class Practice {
   private takeRepeat(onlyReady: boolean): Round | undefined {
     const i = this.queue.findIndex((q) => !onlyReady || q.readyAt <= this.roundsPlayed)
     if (i < 0) return undefined
-    const [{ line, ply }] = this.queue.splice(i, 1)
-    const key = line.steps[ply].key
-    this.repeats.set(key, (this.repeats.get(key) ?? 0) + 1)
-    return { line, start: ply, end: ply + 1, mode: 'recall', repeat: true }
+    const [{ round, id }] = this.queue.splice(i, 1)
+    this.repeats.set(id, (this.repeats.get(id) ?? 0) + 1)
+    return round
   }
 }
 
@@ -162,4 +175,46 @@ export class Drill extends Practice {
     const total = this.roundsPlayed + this.roundsLeft + this.queue.length + 1
     return (this.roundsPlayed + (this.ply - this.round.start) / (this.round.end - this.round.start)) / total
   }
+}
+
+/** Every Punish position or Why question of an opening, in random order. */
+export class Quiz extends Practice {
+  private rounds: Round[]
+  private total: number
+  constructor(rounds: Round[], rng: Rng = Math.random) {
+    super()
+    this.rounds = shuffle(rounds, rng)
+    this.total = rounds.length
+    this.next()
+  }
+  protected pick() {
+    return this.rounds.shift()
+  }
+  get progress() {
+    return this.done ? 1 : (this.total - this.rounds.length - 1) / this.total
+  }
+}
+
+export function shuffle<T>(list: T[], rng: Rng = Math.random): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** The opponent plays the mistake, then it's the learner's turn. */
+export const punishRound = (line: Line): Round => ({ line, start: line.steps.length - 2, end: line.steps.length, mode: 'punish' })
+
+/** One question per move that has one. Lines share moves, so each is listed once. */
+export function whyRounds(lines: Line[]): Round[] {
+  const seen = new Set<string>()
+  return lines.flatMap((line) =>
+    line.steps.flatMap((s, ply): Round[] => {
+      if (!s.quiz || seen.has(s.card)) return []
+      seen.add(s.card)
+      return [{ line, start: ply, end: ply + 1, mode: 'why' }]
+    }),
+  )
 }

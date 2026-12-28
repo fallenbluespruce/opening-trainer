@@ -1,32 +1,35 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { buildOpening, cardId } from '../src/lib/book.ts'
+import { buildOpening, whyCard } from '../src/lib/book.ts'
 import { answer, introduce, isDue, type Cards } from '../src/lib/schedule.ts'
 import { CHUNK, Session } from '../src/lib/session.ts'
-import { positions, standing } from '../src/lib/stats.ts'
+import { coreKnown, positions, punished, standing } from '../src/lib/stats.ts'
 
-const { lines } = buildOpening(JSON.parse(readFileSync(new URL('../src/content/italian.json', import.meta.url), 'utf8')))
+const load = (id: string) => buildOpening(JSON.parse(readFileSync(new URL(`../src/content/${id}.json`, import.meta.url), 'utf8')))
+const italian = load('italian')
+const caro = load('caro-kann')
+const { lines } = italian
 const DAY = 86_400_000
 
 /** Plays a whole session with a pretend clock and a pretend learner, the way the play screen does. */
-function run(cards: Cards, minutes: number, start: number, wrong: (key: string) => boolean = () => false, pause = 5000) {
+function run(cards: Cards, minutes: number, start: number, wrong: (key: string) => boolean = () => false, pause = 5000, openings = [italian]) {
   let now = start
   let seed = 7
   const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const s = new Session({ lines, cards: () => cards, minutes, now: () => now, rng })
-  const log: { mode: string; line: string; start: number; end: number; repeat: boolean; dueBefore: number }[] = []
+  const s = new Session({ openings, cards: () => cards, minutes, now: () => now, rng })
+  const log: { mode: string; line: string; opening: string; start: number; end: number; repeat: boolean; dueBefore: number }[] = []
   for (let guard = 0; !s.done; guard++) {
     if (guard > 1000) throw new Error('the session never ends')
     const { mode, line, start, end, repeat } = s.round
     const dueBefore = positions(lines).filter((id) => isDue(cards[id], now)).length
-    log.push({ mode, line: line.id, start, end, repeat: !!repeat, dueBefore })
+    log.push({ mode, line: line.id, opening: line.opening, start, end, repeat: !!repeat, dueBefore })
     if (mode === 'teach') now += (end - start) * pause
     else
       while (!s.roundOver) {
         const step = s.step!
         now += step.mine ? pause : 600
         if (step.mine) {
-          const id = cardId('white', step.key)
+          const id = mode === 'why' ? whyCard(step) : step.card
           if (mode === 'hints') cards[id] ??= introduce(now)
           else if (wrong(step.key)) (s.miss(), (cards[id] = answer(cards[id], 'wrong', now)))
           else cards[id] = answer(cards[id], 'right', now)
@@ -79,7 +82,7 @@ test('a missed position returns later in the session and is due again tomorrow',
   const { log } = run(cards, 10, start + DAY, (k) => k === target && misses++ === 0)
   const repeats = log.filter((r) => r.repeat)
   expect(repeats.length + (misses > 1 ? 1 : 0)).toBeGreaterThan(0)
-  expect(cards[cardId('white', target)]).toMatchObject({ box: 1, wrong: 1 })
+  expect(cards[`white|${target}`]).toMatchObject({ box: 1, wrong: 1 })
 })
 
 test('always ends, even if every answer is wrong', () => {
@@ -88,7 +91,7 @@ test('always ends, even if every answer is wrong', () => {
 
 test('getting called away does not use up the session', () => {
   let now = start
-  const s = new Session({ lines, cards: () => ({}), minutes: 5, now: () => now })
+  const s = new Session({ openings: [italian], cards: () => ({}), minutes: 5, now: () => now })
   now += 3 * 3_600_000
   s.next()
   expect(s.done).toBe(false)
@@ -99,4 +102,32 @@ test('five minutes a day teaches the whole opening, and it sticks', () => {
   const cards: Cards = {}
   for (let d = 0; d < 45; d++) run(cards, 5, start + d * DAY)
   expect(standing(lines, cards)).toMatchObject({ known: 33, fresh: 0 })
+})
+
+test('Punish positions and Why questions are mixed in, never two in a row', () => {
+  const cards: Cards = {}
+  const { log } = run(cards, 20, start)
+  const extra = log.map((r) => !r.repeat && (r.mode === 'punish' || r.mode === 'why'))
+  expect(log.filter((r) => r.mode === 'why').length).toBeGreaterThan(2)
+  expect(log.filter((r) => r.mode === 'punish').length).toBeGreaterThan(0)
+  expect(extra.some((x, i) => x && extra[i + 1])).toBe(false)
+  expect(log.findIndex((r) => r.mode === 'why')).toBeGreaterThan(log.findIndex((r) => r.mode === 'recall'))
+})
+
+test('Punish positions are solved and reviewed over time', () => {
+  const cards: Cards = {}
+  for (let d = 0; d < 45; d++) run(cards, 5, start + d * DAY)
+  expect(punished(italian, cards)).toBe(italian.punish.length)
+  expect(cards[italian.punish[0].steps.at(-1)!.card].box).toBeGreaterThan(1)
+})
+
+test('knowing the core lines unlocks the next opening, and a newly opened one is taught first', () => {
+  const cards: Cards = {}
+  expect(coreKnown(italian, cards)).toBe(false)
+  let day = 0
+  while (!coreKnown(italian, cards) && day < 60) run(cards, 5, start + day++ * DAY)
+  expect(day).toBeGreaterThan(4)
+  expect(day).toBeLessThan(35)
+  const { log } = run(cards, 10, start + day * DAY, undefined, undefined, [italian, caro])
+  expect(log.find((r) => r.mode === 'teach')).toMatchObject({ opening: 'caro-kann', line: 'main', start: 0 })
 })

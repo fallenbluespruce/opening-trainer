@@ -11,11 +11,20 @@ export interface Progress {
   days: string[]
   /** Last chosen session length. */
   minutes: number
+  /** Openings that are open for practice, besides the first. */
+  unlocked: string[]
 }
 
-const empty = (): Progress => ({ version: 2, cards: {}, days: [], minutes: 5 })
+const empty = (): Progress => ({ version: 2, cards: {}, days: [], minutes: 5, unlocked: [] })
 const isNumber = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
 const isCard = (c: Card) => !!c && Number.isInteger(c.box) && c.box >= 0 && c.box <= 6 && [c.due, c.right, c.wrong, c.last].every(isNumber)
+
+/** Until stage 3 the first move had one card. Now there is one for 1. e4 and one for 1. d4. */
+function splitFirstMove(cards: Cards) {
+  const start = 'white|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
+  const { [start]: first, ...rest } = cards
+  return first ? { [`${start} e4`]: first, ...rest } : cards
+}
 
 /** Reads saved progress or a backup. Returns undefined if it isn't usable. */
 export function readProgress(text: string): Progress | undefined {
@@ -33,11 +42,17 @@ export function readProgress(text: string): Progress | undefined {
       const card = { box: s?.right > s?.wrong ? 1 : 0, due: 0, right: s?.right, wrong: s?.wrong, last: s?.last }
       if (isCard(card)) cards[id] = card
     }
-    return { ...empty(), cards }
+    return { ...empty(), cards: splitFirstMove(cards) }
   }
   if (p?.version !== 2 || !isMap(p.cards) || !Array.isArray(p.days)) return undefined
   if (!Object.values<Card>(p.cards).every(isCard) || !p.days.every((d: unknown) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d))) return undefined
-  return { version: 2, cards: p.cards, days: p.days, minutes: [5, 10, 20].includes(p.minutes) ? p.minutes : 5 }
+  return {
+    version: 2,
+    cards: splitFirstMove(p.cards),
+    days: p.days,
+    minutes: [5, 10, 20].includes(p.minutes) ? p.minutes : 5,
+    unlocked: Array.isArray(p.unlocked) ? p.unlocked.filter((x: unknown) => typeof x === 'string') : [],
+  }
 }
 
 /** False when the browser refuses to store anything (e.g. some private modes). */
@@ -75,6 +90,11 @@ export function practicedToday(now = Date.now()) {
 
 export function setMinutes(minutes: number) {
   progress.minutes = minutes
+  save()
+}
+
+export function unlock(opening: string) {
+  if (!progress.unlocked.includes(opening)) progress.unlocked.push(opening)
   save()
 }
 

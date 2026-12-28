@@ -1,0 +1,521 @@
+{
+  "id": "caro-kann",
+  "name": "Caro-Kann",
+  "side": "black",
+  "tagline": "A solid answer to 1. e4 that keeps your bishop free",
+  "lines": [
+    {
+      "id": "main",
+      "name": "Advance: 3. e5",
+      "summary": "White pushes past you. You bring your bishop out, then attack the pawn chain.",
+      "level": 600,
+      "core": true,
+      "weight": 30,
+      "moves": [
+        {
+          "san": "e4",
+          "why": "White takes space in the center."
+        },
+        {
+          "san": "c6",
+          "hint": "Prepare to challenge White’s center pawn on your next move.",
+          "why": "This supports a push to d5. If White then takes on d5, you can take back with a pawn and keep your center.",
+          "quiz": {
+            "right": "It supports pushing the d-pawn to d5",
+            "wrong": [
+              "It lets the bishop on f8 out",
+              "It stops White from castling"
+            ]
+          }
+        },
+        {
+          "san": "d4",
+          "why": "White builds a big pawn center."
+        },
+        {
+          "san": "d5",
+          "hint": "Challenge the e4 pawn.",
+          "why": "You attack e4 right away, so White has to decide what to do with it. The c6 pawn backs you up."
+        },
+        {
+          "san": "e5",
+          "why": "White pushes past and takes space on your side of the board."
+        },
+        {
+          "san": "Bf5",
+          "hint": "Which piece would get stuck if you moved your e-pawn first?",
+          "why": "Your bishop gets out before your own pawns lock it in. That is the big advantage of the Caro-Kann.",
+          "quiz": {
+            "right": "To get the bishop out before …e6 would lock it in",
+            "wrong": [
+              "To win the pawn on c2",
+              "To trade it for the knight on b1"
+            ]
+          }
+        },
+        {
+          "san": "Nf3",
+          "why": "White develops and gets ready to castle."
+        },
+        {
+          "san": "e6",
+          "hint": "Now that the bishop is out, build a solid wall.",
+          "why": "This makes d5 rock solid and opens a path for your other bishop. It’s fine now, because your light-squared bishop is already outside."
+        },
+        {
+          "san": "Be2",
+          "why": "White prepares to castle."
+        },
+        {
+          "san": "c5",
+          "hint": "Attack the bottom of White’s pawn chain.",
+          "why": "The e5 pawn is held up by the one on d4, so you attack d4. This is your main plan against the Advance.",
+          "quiz": {
+            "right": "To attack d4, the pawn that holds up e5",
+            "wrong": [
+              "To make room for the king",
+              "To trade queens quickly"
+            ]
+          }
+        },
+        {
+          "san": "O-O",
+          "why": "White’s king gets safe."
+        },
+        {
+          "san": "Nc6",
+          "hint": "Add another attacker against d4.",
+          "why": "Your knight joins the attack on d4. It also takes its best square."
+        },
+        {
+          "san": "c3",
+          "why": "White protects d4 once more."
+        },
+        {
+          "san": "cxd4",
+          "hint": "Trade the pawn that has done its job.",
+          "why": "You open the c-file for your rook. White’s d4 pawn stays a target."
+        },
+        {
+          "san": "cxd4",
+          "why": "White takes back and keeps the center."
+        },
+        {
+          "san": "Nge7",
+          "hint": "Your last knight needs a job. f6 isn’t available, so find another way out.",
+          "why": "White’s e5 pawn takes f6 away, so the knight comes out here instead. You’re almost ready to castle.",
+          "quiz": {
+            "right": "The e5 pawn controls f6, so the knight needs another square",
+            "wrong": [
+              "It protects the queen from a check",
+              "It prepares to take the pawn on e5 next move"
+            ]
+          }
+        }
+      ],
+      "plan": [
+        "Move the e7 knight on to g6 or c8 so your f8 bishop can come out, then castle.",
+        "Keep attacking d4. Your queen goes well on b6, where it also looks at b2.",
+        "Put a rook on c8 to use the open c-file."
+      ]
+    },
+    {
+      "id": "exchange",
+      "name": "Exchange: 3. exd5",
+      "summary": "White trades pawns. You get easy development and a comfortable game.",
+      "level": 600,
+      "core": true,
+      "weight": 25,
+      "branch": {
+        "from": "main",
+        "afterPly": 4
+      },
+      "moves": [
+        {
+          "san": "exd5",
+          "why": "White trades instead of defending."
+        },
+        {
+          "san": "cxd5",
+          "hint": "Take back so that you keep a pawn in the center.",
+          "why": "You take back with the c-pawn, just as planned with …c6. You keep a strong pawn on d5 and get an open c-file.",
+          "quiz": {
+            "right": "You keep a pawn in the center and open the c-file",
+            "wrong": [
+              "It attacks the white queen",
+              "It gets your king ready to castle"
+            ]
+          },
+          "mistakes": {
+            "Qxd5": "You get the pawn back, but White gains time by attacking your queen with Nc3. Taking with the pawn keeps a strong center instead."
+          }
+        },
+        {
+          "san": "Nf3",
+          "why": "White develops."
+        },
+        {
+          "san": "Nc6",
+          "hint": "Develop toward the center.",
+          "why": "The knight takes its natural square and watches d4 and e5. Your c-pawn is gone, so nothing is in its way."
+        },
+        {
+          "san": "Bb5",
+          "why": "White pins your knight to your king."
+        },
+        {
+          "san": "Nf6",
+          "hint": "Don’t worry about the pin. Keep developing.",
+          "why": "You bring out another piece and get closer to castling. The pin does no harm yet, because your b7 pawn protects the knight."
+        },
+        {
+          "san": "O-O",
+          "why": "White castles."
+        },
+        {
+          "san": "Bg4",
+          "hint": "Use the same trick White just used on you.",
+          "why": "You pin White’s knight to the queen. Once your bishop is out, you are free to play …e6.",
+          "quiz": {
+            "right": "It pins the knight and gets out before …e6",
+            "wrong": [
+              "It attacks the rook on f1",
+              "It wins a pawn by force"
+            ]
+          }
+        },
+        {
+          "san": "h3",
+          "why": "White asks your bishop what it wants to do."
+        },
+        {
+          "san": "Bxf3",
+          "hint": "Trade the bishop for the piece it was pinning.",
+          "why": "You trade off the knight that protects White’s center. Stepping back to h5 lets White chase the bishop with g4 and use the e5 square."
+        },
+        {
+          "san": "Qxf3",
+          "why": "White takes back with the queen."
+        },
+        {
+          "san": "e6",
+          "hint": "Protect d5 and open a path for your last bishop.",
+          "why": "Your d5 pawn is protected now that White’s queen is looking at it. Your other bishop can come out next, and then you castle."
+        }
+      ],
+      "plan": [
+        "Bring your bishop to d6 or e7 and castle.",
+        "Put a rook on c8. The c-file is your best open road.",
+        "White’s d4 pawn has lost its best protector, so keep an eye on it."
+      ]
+    },
+    {
+      "id": "early-bc4",
+      "name": "Early bishop: 2. Bc4",
+      "summary": "White aims at f7 as if you had played …e5. You hit the bishop with gain of time.",
+      "level": 600,
+      "core": true,
+      "weight": 20,
+      "branch": {
+        "from": "main",
+        "afterPly": 2
+      },
+      "moves": [
+        {
+          "san": "Bc4",
+          "why": "White hopes for a quick attack on f7. Against your setup the bishop is just in the way."
+        },
+        {
+          "san": "d5",
+          "hint": "Block the bishop and attack two things at once.",
+          "why": "You shut the bishop’s diagonal and attack both the bishop and e4. White has to react, so you gain time.",
+          "quiz": {
+            "right": "It attacks the bishop and the e4 pawn at once",
+            "wrong": [
+              "It gets ready to castle right away",
+              "It gives up a pawn for a quick attack"
+            ]
+          }
+        },
+        {
+          "san": "exd5",
+          "why": "White trades to save the pawn."
+        },
+        {
+          "san": "cxd5",
+          "hint": "Take back and keep attacking the bishop.",
+          "why": "You have a strong center pawn, and it attacks the bishop again."
+        },
+        {
+          "san": "Bb3",
+          "why": "The bishop has to move a second time."
+        },
+        {
+          "san": "Nf6",
+          "hint": "Develop toward the center and your castle.",
+          "why": "Your knight protects d5 and gets you closer to castling. You are already doing better than White."
+        },
+        {
+          "san": "d4",
+          "why": "White takes some space in the center."
+        },
+        {
+          "san": "Nc6",
+          "hint": "Bring out the other knight.",
+          "why": "Both knights are now on good squares, and this one looks at the d4 pawn."
+        },
+        {
+          "san": "Nf3",
+          "why": "White protects d4."
+        },
+        {
+          "san": "Bg4",
+          "hint": "Pin the piece that protects d4.",
+          "why": "The knight on f3 protects d4, and now it is pinned to the queen. Your bishop also gets out before …e6."
+        },
+        {
+          "san": "O-O",
+          "why": "White castles."
+        },
+        {
+          "san": "e6",
+          "hint": "Make your center solid.",
+          "why": "You protect d5 and let your last bishop out. Every piece now has a good square."
+        },
+        {
+          "san": "h3",
+          "why": "White attacks your bishop."
+        },
+        {
+          "san": "Bxf3",
+          "hint": "What was the knight on f3 protecting?",
+          "why": "You remove the knight that protects d4. If the queen takes back, your knight on c6 can grab the pawn for free.",
+          "quiz": {
+            "right": "It removes the protector of d4",
+            "wrong": [
+              "It saves the bishop, which had no other squares",
+              "It opens a line to White’s king at once"
+            ]
+          }
+        }
+      ],
+      "plan": [
+        "If White’s queen takes on f3, take the pawn on d4 with your knight.",
+        "Bring your f8 bishop to d6 and castle.",
+        "Trade pieces when you can. You will be a pawn up."
+      ]
+    },
+    {
+      "id": "classical",
+      "name": "Classical: 3. Nc3",
+      "summary": "White protects e4 with a knight. You trade pawns and get your bishop out.",
+      "level": 800,
+      "weight": 15,
+      "branch": {
+        "from": "main",
+        "afterPly": 4
+      },
+      "moves": [
+        {
+          "san": "Nc3",
+          "why": "White protects e4 with a developing move."
+        },
+        {
+          "san": "dxe4",
+          "hint": "Trade the pawn that is under tension.",
+          "why": "You remove White’s center pawn. After the knight takes back, you can attack it."
+        },
+        {
+          "san": "Nxe4",
+          "why": "The knight lands in the center."
+        },
+        {
+          "san": "Bf5",
+          "hint": "Develop and attack at the same time.",
+          "why": "Your bishop comes out and attacks the knight, so White has to spend a move on it.",
+          "quiz": {
+            "right": "It develops the bishop and attacks the knight",
+            "wrong": [
+              "It prepares to castle on the queen’s side at once",
+              "It protects the pawn on c6"
+            ]
+          }
+        },
+        {
+          "san": "Ng3",
+          "why": "The knight steps back and attacks your bishop."
+        },
+        {
+          "san": "Bg6",
+          "hint": "Your bishop is attacked. Keep it on the same diagonal.",
+          "why": "The bishop is safe here and still points at White’s side of the board."
+        },
+        {
+          "san": "Nf3",
+          "why": "White develops and may jump to e5 next."
+        },
+        {
+          "san": "Nd7",
+          "hint": "Get ready to deal with a knight on e5.",
+          "why": "You cover the e5 square, so a white knight landing there can be taken. It also supports your other knight coming to f6.",
+          "quiz": {
+            "right": "It guards e5 and supports the knight coming to f6",
+            "wrong": [
+              "It protects the bishop on g6",
+              "It attacks the pawn on d4"
+            ]
+          }
+        },
+        {
+          "san": "Bd3",
+          "why": "White offers to trade bishops."
+        },
+        {
+          "san": "e6",
+          "hint": "Open the way for your last bishop.",
+          "why": "Your position is solid and your other bishop can come out. If White takes on g6, you take back with the h-pawn and your rook gets an open file."
+        },
+        {
+          "san": "O-O",
+          "why": "White castles."
+        },
+        {
+          "san": "Ngf6",
+          "hint": "One more piece before you castle.",
+          "why": "Your last knight comes out. Next you develop the bishop and castle."
+        }
+      ],
+      "plan": [
+        "Bring your bishop to d6 or e7 and castle.",
+        "If White takes on g6, take back with the h-pawn to open the file for your rook.",
+        "Later, push …c5 to challenge White’s center."
+      ]
+    },
+    {
+      "id": "advance-bd3",
+      "name": "Advance with 4. Bd3",
+      "summary": "White trades off your good bishop. You follow the same plan as in the main line.",
+      "level": 600,
+      "weight": 10,
+      "branch": {
+        "from": "main",
+        "afterPly": 6
+      },
+      "moves": [
+        {
+          "san": "Bd3",
+          "why": "White offers to trade bishops. Many players do this automatically."
+        },
+        {
+          "san": "Bxd3",
+          "hint": "Take the trade.",
+          "why": "White gives up the good light-squared bishop, while its own pawns on d4 and e5 sit on dark squares and block the other one. That helps you."
+        },
+        {
+          "san": "Qxd3",
+          "why": "White takes back."
+        },
+        {
+          "san": "e6",
+          "hint": "Build the same wall as in the main line.",
+          "why": "You make d5 solid and open a path for your f8 bishop."
+        },
+        {
+          "san": "Nf3",
+          "why": "White develops."
+        },
+        {
+          "san": "c5",
+          "hint": "Attack the bottom of the chain, just like before.",
+          "why": "The plan is the same as in the main line: attack d4, because it holds up e5."
+        },
+        {
+          "san": "c3",
+          "why": "White protects d4."
+        },
+        {
+          "san": "Nc6",
+          "hint": "Add an attacker against d4.",
+          "why": "Your knight joins the attack on d4. White has to keep protecting it.",
+          "quiz": {
+            "right": "It adds pressure on d4",
+            "wrong": [
+              "It protects the pawn on g7",
+              "It gets ready to trade queens"
+            ]
+          }
+        }
+      ],
+      "plan": [
+        "Bring your other knight out through e7, because the e5 pawn takes f6 away.",
+        "Put your queen on b6 and a rook on c8 to press on d4 and b2.",
+        "Then develop the f8 bishop and castle."
+      ]
+    }
+  ],
+  "punish": [
+    {
+      "id": "hanging-bishop",
+      "name": "Bishop walks into your queen",
+      "level": 0,
+      "setup": "e4 c6 d4 d5 e5 Bf5 Bd3 Bxd3 Qxd3 e6 Bg5",
+      "answer": "Qxg5",
+      "hint": "Your last pawn move opened a line for a big piece.",
+      "why": "Your e-pawn moved, so your queen can reach g5, and nothing protects the bishop. Always check whether an “attack” on your queen is simply a free piece."
+    },
+    {
+      "id": "loose-knight",
+      "name": "Knight on the edge",
+      "level": 0,
+      "setup": "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Nh4",
+      "answer": "Qxh4",
+      "hint": "White attacks your bishop. Look at the attacker itself.",
+      "why": "Playing …e6 opened the line from your queen to h4, and the knight there is unprotected. You win a whole piece."
+    },
+    {
+      "id": "broken-pin",
+      "name": "The pin that wasn’t respected",
+      "level": 600,
+      "setup": "e4 c6 d4 d5 exd5 cxd5 Nf3 Nc6 Bb5 Nf6 O-O Bg4 Ne5",
+      "answer": "Bxd1",
+      "hint": "The knight was pinned. What was behind it?",
+      "why": "The knight moved out of the way, so your bishop takes the queen. White gets a little back, but nothing close to a queen."
+    },
+    {
+      "id": "bb3-pawn",
+      "name": "The forgotten e-pawn",
+      "level": 600,
+      "setup": "e4 c6 Bc4 d5 Bb3",
+      "answer": "dxe4",
+      "hint": "White saved the bishop. What was the other thing you attacked?",
+      "why": "Your d5 pawn attacked two things, and White saved only the bishop. You win a center pawn for free."
+    },
+    {
+      "id": "d4-falls",
+      "name": "Take what lost its protector",
+      "level": 600,
+      "setup": "e4 c6 Bc4 d5 exd5 cxd5 Bb3 Nf6 d4 Nc6 Nf3 Bg4 O-O e6 h3 Bxf3 Qxf3",
+      "answer": "Nxd4",
+      "hint": "The f3 knight is gone. What did it use to protect?",
+      "why": "Your knight takes a free pawn and attacks the queen and the bishop on b3. White has nothing for it."
+    },
+    {
+      "id": "g4-lunge",
+      "name": "Pawn lunge at your bishop",
+      "level": 600,
+      "setup": "e4 c6 d4 d5 e5 Bf5 Nf3 e6 g4",
+      "answer": "Bxg4",
+      "hint": "Is the attacking pawn protected?",
+      "why": "Nothing protects the pawn on g4, so you just take it. White has also weakened the king’s side for the rest of the game."
+    },
+    {
+      "id": "ne5-trade",
+      "name": "Knight jumps in too early",
+      "level": 800,
+      "setup": "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 Nf3 Nd7 Ne5",
+      "answer": "Nxe5",
+      "hint": "This is the jump that your last move prepared for.",
+      "why": "You take the knight, and after White’s pawn takes back you have a queen check on a5. That check also attacks the pawn on e5, so you win it."
+    }
+  ]
+}

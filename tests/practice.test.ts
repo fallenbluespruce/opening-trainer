@@ -18,7 +18,7 @@ test('brings a missed position back after another line, then stops asking', () =
   d.advance(); d.advance(); d.advance(); d.advance()
   // Miss a move that only exists in this line.
   while (d.ply < 6) d.advance()
-  const key = d.step!.key
+  const { key, card } = d.step!
   d.miss(); d.miss()
   finishRound(d); d.next()
   expect(d.round.repeat).toBeFalsy()
@@ -26,7 +26,7 @@ test('brings a missed position back after another line, then stops asking', () =
   expect(d.round).toMatchObject({ repeat: true, start: 6, end: 7 })
   expect(d.step!.key).toBe(key)
   d.advance(); d.next()
-  expect(d.fixed.has(key)).toBe(true)
+  expect(d.fixed.has(card)).toBe(true)
   let repeats = 0
   while (!d.done) { if (d.round.repeat) repeats++; finishRound(d); d.next() }
   expect(repeats).toBe(0)

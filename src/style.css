@@ -140,3 +140,20 @@ cg-board square.check { background: radial-gradient(circle, #ff2d2d 0%, #e70000a
 .cg-wrap coords.files coord { padding-inline-end: 3px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Openings on the home screen */
+.opening .meter { margin-top: 12px; }
+.opening .key + .small { margin-top: 6px; }
+.opening details { margin-top: 6px; }
+.opening .stack { margin: 0 0 16px; }
+.note { margin-top: 18px; }
+.locked { list-style: none; padding: 0; }
+.locked li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.locked b, .locked small { display: block; }
+.locked button { flex: none; min-height: 44px; font-size: 15px; }
+
+/* Why questions: answers stacked within thumb reach, with a slightly smaller board to fit them */
+.quiz .board { width: min(100%, max(200px, 100dvh - 345px)); }
+.quiz .message { flex: none; }
+.quiz .actions { flex: 1; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.quiz .actions button { flex: none; min-height: 58px; padding: 6px 14px; font-size: 16px; line-height: 1.25; }

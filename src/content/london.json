@@ -1,0 +1,509 @@
+{
+  "id": "london",
+  "name": "London System",
+  "side": "white",
+  "tagline": "One simple setup against almost everything",
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main setup: …Nf6 and …e6",
+      "summary": "You build the London pyramid: bishop outside, pawns on d4, e3 and c3.",
+      "level": 600,
+      "core": true,
+      "weight": 30,
+      "moves": [
+        {
+          "san": "d4",
+          "hint": "Take the center with the pawn your queen protects.",
+          "why": "You take space in the center, and your queen already protects this pawn. That makes the London very safe."
+        },
+        {
+          "san": "d5",
+          "why": "Black takes an equal share."
+        },
+        {
+          "san": "Bf4",
+          "hint": "Bring out a bishop before you lock it in.",
+          "why": "Your bishop comes out before you play e3. This is the whole idea of the London.",
+          "quiz": {
+            "right": "To get the bishop out before e3 locks it in",
+            "wrong": [
+              "To attack the pawn on d5",
+              "To trade it for a knight"
+            ]
+          }
+        },
+        {
+          "san": "Nf6",
+          "why": "Black develops."
+        },
+        {
+          "san": "e3",
+          "hint": "Protect your center and open a path for the other bishop.",
+          "why": "This supports d4 and opens a path for your f1 bishop. Your other bishop is already outside."
+        },
+        {
+          "san": "e6",
+          "why": "Black supports d5 but locks in the c8 bishop."
+        },
+        {
+          "san": "Nf3",
+          "hint": "Develop toward the center.",
+          "why": "Your knight controls e5, which will be a key square for you. You’re also closer to castling."
+        },
+        {
+          "san": "c5",
+          "why": "Black attacks d4."
+        },
+        {
+          "san": "c3",
+          "hint": "Give d4 a pawn as a bodyguard.",
+          "why": "If Black takes on d4, you can take back with a pawn and keep your center. Your pawns now form the London pyramid.",
+          "quiz": {
+            "right": "If Black takes on d4, a pawn can take back",
+            "wrong": [
+              "It attacks the pawn on c5",
+              "It gives the king a way out"
+            ]
+          }
+        },
+        {
+          "san": "Nc6",
+          "why": "Black adds pressure on d4."
+        },
+        {
+          "san": "Nbd2",
+          "hint": "Bring out the other knight without blocking your c-pawn.",
+          "why": "The knight supports the other one and helps you push e4 later. The c3 square is already taken by your pawn."
+        },
+        {
+          "san": "Bd6",
+          "why": "Black offers to trade your best bishop."
+        },
+        {
+          "san": "Bg3",
+          "hint": "Don’t rush to trade. Step back.",
+          "why": "If Black takes on g3, you take back with the h-pawn and your rook gets an open file toward Black’s king.",
+          "quiz": {
+            "right": "If Black takes, hxg3 opens the file for your rook",
+            "wrong": [
+              "The bishop was trapped on f4",
+              "It protects the pawn on b2"
+            ]
+          }
+        },
+        {
+          "san": "O-O",
+          "why": "Black castles."
+        },
+        {
+          "san": "Bd3",
+          "hint": "Aim at the king that just castled.",
+          "why": "Your bishop points at h7, next to Black’s king. All your pieces are ready for an attack."
+        }
+      ],
+      "plan": [
+        "Put your f3 knight on e5. It’s hard to push away from there.",
+        "Castle, or keep your king in the middle for a moment if the h-file opens.",
+        "Your bishop on d3 and your queen aim at h7. That is where your attack goes."
+      ]
+    },
+    {
+      "id": "early-bf5",
+      "name": "Early …Bf5",
+      "summary": "Black copies you. The b7 pawn is left behind, so you attack it.",
+      "level": 600,
+      "core": true,
+      "weight": 20,
+      "branch": {
+        "from": "main",
+        "afterPly": 3
+      },
+      "moves": [
+        {
+          "san": "Bf5",
+          "why": "Black copies your idea."
+        },
+        {
+          "san": "e3",
+          "hint": "Continue with your setup.",
+          "why": "You support d4 and open a path for the f1 bishop."
+        },
+        {
+          "san": "e6",
+          "why": "Black does the same."
+        },
+        {
+          "san": "Nf3",
+          "hint": "Develop your knight to its usual square.",
+          "why": "Another useful developing move. The knight covers e5."
+        },
+        {
+          "san": "Nf6",
+          "why": "Black develops."
+        },
+        {
+          "san": "c4",
+          "hint": "Black’s bishop left the queen’s side. Open things up there.",
+          "why": "This time you play c4 instead of c3, because you want to attack b7 and d5. The black bishop is no longer there to help.",
+          "quiz": {
+            "right": "Black’s bishop left, so b7 and d5 are weaker",
+            "wrong": [
+              "It protects the bishop on f4",
+              "It prepares to castle quickly"
+            ]
+          }
+        },
+        {
+          "san": "c6",
+          "why": "Black protects d5."
+        },
+        {
+          "san": "Nc3",
+          "hint": "Add pressure on d5.",
+          "why": "Your knight attacks d5 and takes its best square, now that your c-pawn isn’t on c3."
+        },
+        {
+          "san": "Nbd7",
+          "why": "Black develops."
+        },
+        {
+          "san": "Qb3",
+          "hint": "Find the queen move that attacks two things.",
+          "why": "Your queen attacks b7 and adds pressure on d5. You know this idea from the Italian: when the c8 bishop leaves, look at b7.",
+          "quiz": {
+            "right": "It attacks b7, which the bishop left behind",
+            "wrong": [
+              "It protects the bishop on f4",
+              "It threatens checkmate"
+            ]
+          }
+        },
+        {
+          "san": "Qb6",
+          "why": "Black protects b7 and offers a queen trade."
+        },
+        {
+          "san": "c5",
+          "hint": "Gain space and attack the queen.",
+          "why": "You push Black’s queen or force a trade that helps you. If Black takes on b3, your a-pawn takes back and your rook gets an open file."
+        }
+      ],
+      "plan": [
+        "If queens are traded on b3, use the a-file for your rook and push b4–b5.",
+        "Bring your bishop to e2 and castle.",
+        "You have more space on the queen’s side, so play there."
+      ]
+    },
+    {
+      "id": "bd6",
+      "name": "Early trade: …Bd6",
+      "summary": "Black trades bishops at once. You take back with the e-pawn and get a strong grip on e5.",
+      "level": 600,
+      "core": true,
+      "weight": 20,
+      "branch": {
+        "from": "main",
+        "afterPly": 3
+      },
+      "moves": [
+        {
+          "san": "e6",
+          "why": "Black prepares to bring the bishop out."
+        },
+        {
+          "san": "e3",
+          "hint": "Continue with your setup.",
+          "why": "You protect the bishop on f4 and support d4."
+        },
+        {
+          "san": "Bd6",
+          "why": "Black offers to trade bishops."
+        },
+        {
+          "san": "Nf3",
+          "hint": "Let Black take if they want. Just develop.",
+          "why": "You keep developing, because a trade on f4 helps you. Your pawn would land on f4 and control e5.",
+          "quiz": {
+            "right": "A trade on f4 would help you control e5",
+            "wrong": [
+              "It pins the bishop on d6",
+              "It wins a pawn by force"
+            ]
+          }
+        },
+        {
+          "san": "Bxf4",
+          "why": "Black trades."
+        },
+        {
+          "san": "exf4",
+          "hint": "Take back toward the center squares you want.",
+          "why": "Your pawn now guards e5, so your knight can live there. The e-file is also clear for your rook."
+        },
+        {
+          "san": "Nf6",
+          "why": "Black develops."
+        },
+        {
+          "san": "Bd3",
+          "hint": "Aim at the side where Black will castle.",
+          "why": "Your bishop takes its best diagonal, pointing at h7."
+        },
+        {
+          "san": "O-O",
+          "why": "Black castles."
+        },
+        {
+          "san": "O-O",
+          "hint": "Your king is next.",
+          "why": "Your king is safe and your rook can come to e1."
+        },
+        {
+          "san": "c5",
+          "why": "Black attacks d4."
+        },
+        {
+          "san": "c3",
+          "hint": "Support d4 the usual way.",
+          "why": "If Black takes on d4, you take back with a pawn and stay solid."
+        }
+      ],
+      "plan": [
+        "Put a knight on e5. Your f4 pawn holds it there.",
+        "Bring a rook to e1.",
+        "Your b1 knight goes to d2 and then f3 to support the attack."
+      ]
+    },
+    {
+      "id": "c5-qb6",
+      "name": "Quick …c5 and …Qb6",
+      "summary": "Black goes after your b2 pawn. You meet queen with queen.",
+      "level": 800,
+      "weight": 20,
+      "branch": {
+        "from": "main",
+        "afterPly": 3
+      },
+      "moves": [
+        {
+          "san": "c5",
+          "why": "Black attacks your center right away."
+        },
+        {
+          "san": "e3",
+          "hint": "Protect d4 calmly.",
+          "why": "You support d4 and keep building your setup."
+        },
+        {
+          "san": "Nc6",
+          "why": "Black adds pressure on d4."
+        },
+        {
+          "san": "c3",
+          "hint": "Give d4 its pawn bodyguard.",
+          "why": "Now a pawn can take back on d4. It also gives your queen a path to b3, which you’ll need in a moment."
+        },
+        {
+          "san": "Qb6",
+          "why": "Black attacks b2, the pawn your bishop left behind."
+        },
+        {
+          "san": "Qb3",
+          "hint": "Protect b2 and challenge the attacker.",
+          "why": "You protect b2 and offer a trade. If Black takes, your a-pawn takes back and your rook on a1 gets an open file.",
+          "quiz": {
+            "right": "It protects b2 and offers a trade that opens the a-file",
+            "wrong": [
+              "It attacks the king",
+              "It wins the pawn on d5"
+            ]
+          }
+        },
+        {
+          "san": "Nf6",
+          "why": "Black develops."
+        },
+        {
+          "san": "Nf3",
+          "hint": "Develop as usual.",
+          "why": "Your knight takes its normal square and covers e5."
+        },
+        {
+          "san": "e6",
+          "why": "Black locks in the c8 bishop."
+        },
+        {
+          "san": "Nbd2",
+          "hint": "Bring the other knight to its London square.",
+          "why": "You support the center and complete the usual setup."
+        },
+        {
+          "san": "Be7",
+          "why": "Black prepares to castle."
+        },
+        {
+          "san": "Be2",
+          "hint": "Clear the way for castling.",
+          "why": "You are ready to castle. A modest square is enough here, because queens may soon be traded."
+        }
+      ],
+      "plan": [
+        "Castle next.",
+        "If queens are traded on b3, use the open a-file.",
+        "Then put a knight on e5 or push c4 to challenge the center."
+      ]
+    },
+    {
+      "id": "kings-indian",
+      "name": "The …g6 setup",
+      "summary": "Black hides behind …g6 and …Bg7. You keep your setup and give your bishop a safe corner.",
+      "level": 800,
+      "weight": 10,
+      "branch": {
+        "from": "main",
+        "afterPly": 1
+      },
+      "moves": [
+        {
+          "san": "Nf6",
+          "why": "Black waits with the center pawns."
+        },
+        {
+          "san": "Bf4",
+          "hint": "Play your setup anyway.",
+          "why": "The London works against almost everything. Your bishop comes out first, as always."
+        },
+        {
+          "san": "g6",
+          "why": "Black will put the bishop on g7."
+        },
+        {
+          "san": "e3",
+          "hint": "Support d4.",
+          "why": "You support d4, which Black’s bishop will soon be looking at."
+        },
+        {
+          "san": "Bg7",
+          "why": "The bishop aims at your center."
+        },
+        {
+          "san": "Nf3",
+          "hint": "Develop and cover e5.",
+          "why": "Your knight helps stop Black from pushing …e5."
+        },
+        {
+          "san": "O-O",
+          "why": "Black castles."
+        },
+        {
+          "san": "Be2",
+          "hint": "Pick a quiet square for this bishop.",
+          "why": "Black’s g6 pawn blocks the diagonal to h7, so d3 is less useful here. On e2 the bishop is safe and you can castle.",
+          "quiz": {
+            "right": "The g6 pawn blocks the diagonal to h7, so d3 is less useful",
+            "wrong": [
+              "It attacks the pawn on g6",
+              "It protects the pawn on b2"
+            ]
+          }
+        },
+        {
+          "san": "d6",
+          "why": "Black prepares …e5."
+        },
+        {
+          "san": "h3",
+          "hint": "Give your star bishop a hiding place.",
+          "why": "If a knight attacks your bishop from h5, it can step back to h2. You keep your best piece.",
+          "quiz": {
+            "right": "It gives the f4 bishop a retreat square on h2",
+            "wrong": [
+              "It starts an attack with the h-pawn",
+              "It opens the file for the rook"
+            ]
+          }
+        },
+        {
+          "san": "Nbd7",
+          "why": "Black develops."
+        },
+        {
+          "san": "O-O",
+          "hint": "Get safe before things open up.",
+          "why": "Your king is safe and your setup is complete."
+        },
+        {
+          "san": "b6",
+          "why": "Black prepares to put the other bishop on b7."
+        },
+        {
+          "san": "c3",
+          "hint": "Finish the pyramid.",
+          "why": "Your d4 pawn now has a pawn behind it, which blunts Black’s bishop on g7."
+        }
+      ],
+      "plan": [
+        "Bring your b1 knight to d2.",
+        "Push a4–a5 to gain space on the queen’s side.",
+        "If Black plays …e5, trade pawns only when it helps you. Otherwise step back with the bishop to h2."
+      ]
+    }
+  ],
+  "punish": [
+    {
+      "id": "englund",
+      "name": "The 1…e5 gambit",
+      "level": 0,
+      "setup": "d4 e5",
+      "answer": "dxe5",
+      "hint": "Black offers a pawn. Is there a reason not to take?",
+      "why": "Take the free pawn. Black will try some tricks to win it back, but you come out ahead if you develop calmly."
+    },
+    {
+      "id": "nh5-hangs",
+      "name": "Knight chases your bishop",
+      "level": 0,
+      "setup": "d4 d5 Bf4 Nf6 e3 Nh5",
+      "answer": "Qxh5",
+      "hint": "Your last pawn move opened a line for your queen.",
+      "why": "When you played e3, you opened the diagonal from your queen to h5. The knight there is unprotected, so you win it for free."
+    },
+    {
+      "id": "g5-lunge",
+      "name": "A pawn attacks your bishop",
+      "level": 0,
+      "setup": "d4 d5 Bf4 g5",
+      "answer": "Bxg5",
+      "hint": "Is that pawn protected?",
+      "why": "Nothing protects the pawn on g5. You take it and Black’s king has lost some cover too."
+    },
+    {
+      "id": "b2-trap",
+      "name": "The queen grabs b2",
+      "level": 600,
+      "setup": "d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2",
+      "answer": "Nc3",
+      "hint": "Don’t block with the bishop. Develop a knight and protect your rook.",
+      "why": "With the knight off b1, your queen protects the rook in the corner. Next that rook comes to b1 and Black’s queen is in real trouble."
+    },
+    {
+      "id": "e5-strike",
+      "name": "…e5 without enough support",
+      "level": 800,
+      "setup": "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3 e5",
+      "answer": "dxe5",
+      "hint": "Count how many times that pawn is attacked.",
+      "why": "You take, and after Black takes back you can trade queens and win the pawn on e5. Your bishop and knight both attack it."
+    },
+    {
+      "id": "e5-in-c5-line",
+      "name": "A pawn thrown at your bishop",
+      "level": 800,
+      "setup": "d4 d5 Bf4 c5 e3 Nc6 c3 e5",
+      "answer": "Bxe5",
+      "hint": "The pawn attacks your bishop, but can your bishop attack it back?",
+      "why": "Your bishop takes the pawn. If Black’s knight takes the bishop, your d-pawn takes back and you’ve still won a pawn for free."
+    }
+  ]
+}

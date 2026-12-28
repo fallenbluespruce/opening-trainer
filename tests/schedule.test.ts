@@ -58,10 +58,13 @@ test('streak counts consecutive days and survives until the end of today', () =>
 })
 
 test('backups: round trip, stage 1 data, and damaged files', () => {
-  const p = { version: 2 as const, cards: { 'white|x': answer(undefined, 'right', noon) }, days: ['2026-12-28'], minutes: 10 }
+  const p = { version: 2 as const, cards: { 'white|x': answer(undefined, 'right', noon) }, days: ['2026-12-28'], minutes: 10, unlocked: ['slav'] }
   expect(readProgress(JSON.stringify(p))).toEqual(p)
   const old = readProgress(JSON.stringify({ version: 1, learned: ['italian/main'], positions: { 'white|x': { right: 3, wrong: 1, last: 5 } } }))
   expect(old?.cards['white|x']).toEqual({ box: 1, due: 0, right: 3, wrong: 1, last: 5 })
+  const first = 'white|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
+  const stage2 = readProgress(JSON.stringify({ version: 2, cards: { [first]: introduce(noon) }, days: [], minutes: 5 }))
+  expect(stage2).toMatchObject({ cards: { [`${first} e4`]: { box: 0 } }, unlocked: [] })
   for (const bad of ['', '{', 'null', '[]', '{"version":3}', '{"version":2}', '{"version":2,"cards":[],"days":[]}', '{"version":2,"cards":{"a":{}},"days":[]}', '{"version":2,"cards":{},"days":[1]}'])
     expect(readProgress(bad), bad).toBeUndefined()
 })

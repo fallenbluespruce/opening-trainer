@@ -1,5 +1,5 @@
 import { openings } from '../content/index.ts'
-import { moveLabel, type Step } from '../lib/book.ts'
+import { moveLabel, whyCard, type Step } from '../lib/book.ts'
 import type { Practice } from '../lib/practice.ts'
 import { streak } from '../lib/schedule.ts'
 import { upcoming } from '../lib/stats.ts'
@@ -26,7 +26,7 @@ export function summary({ practice, results, onExit, again }: Options) {
   const missed = [...practice.missed.values()]
   const learned = [...results.learned.values()]
   const now = Date.now()
-  const next = upcoming(Object.values(openings).flatMap((o) => o.lines), progress.cards, now)
+  const next = upcoming(Object.values(openings), progress.cards, now)
   const days = streak(progress.days, now)
 
   const due = [
@@ -46,7 +46,7 @@ export function summary({ practice, results, onExit, again }: Options) {
       ...missed.map((m) =>
         h('section', {},
           h('b', {}, moveLabel(m.step)),
-          h('small', {}, practice.fixed.has(m.step.key) ? `${m.line.name}. Right the second time.` : m.line.name),
+          h('small', {}, `${m.why ? 'Why question. ' : ''}${m.line.name}.${practice.fixed.has(m.why ? whyCard(m.step) : m.step.card) ? ' Right the second time.' : ''}`),
           h('p', {}, m.step.why!))),
       h('h2', {}, 'What’s due next'),
       h('ul', { class: 'later' }, ...due.map((d) => h('li', {}, d))),

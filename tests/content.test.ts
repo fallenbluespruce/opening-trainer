@@ -22,6 +22,27 @@ describe.each(files)('%s', (file) => {
         expect(deep[s.key].cp).toBeGreaterThanOrEqual(SOUND_FLOOR)
       }
   })
+
+  test('every Punish answer has been checked to win something', () => {
+    const { deep } = read(`analysis/${file}`)
+    for (const p of buildOpening(data).punish) {
+      const s = p.steps.at(-1)!
+      expect(deep[s.key], `${p.id}: run npm run check-content`).toMatchObject({ san: s.san })
+      expect(deep[s.key].cp).toBeGreaterThanOrEqual(50)
+      expect(deep[s.key].bestCp - deep[s.key].cp).toBeLessThanOrEqual(SOUND_LOSS)
+    }
+  })
+})
+
+test('openings never disagree about the same position', () => {
+  const answers = new Map<string, string>()
+  for (const f of files) {
+    const o = buildOpening(read(f))
+    for (const s of [...o.lines.flatMap((l) => l.steps.filter((s) => s.mine)), ...o.punish.map((p) => p.steps.at(-1)!)]) {
+      expect(answers.get(s.card) ?? s.san, `${f}: ${s.card}`).toBe(s.san)
+      answers.set(s.card, s.san)
+    }
+  }
 })
 
 describe('the checker catches bad content', () => {

@@ -1,20 +1,22 @@
 // A timed session: due reviews first, then a few new moves, then practice until the time is up.
-import { cardId, type Line } from './book.ts'
-import { Practice, pickLeastPlayed, type Rng, type Round } from './practice.ts'
+import { whyCard, type Line, type Opening } from './book.ts'
+import { Practice, pickLeastPlayed, punishRound, whyRounds, type Rng, type Round } from './practice.ts'
 import { isDue, type Cards } from './schedule.ts'
 
 /** New moves taught in one go. */
 export const CHUNK = 4
 /** New moves before the session switches to practice. */
 export const NEW_LIMIT: Record<number, number> = { 5: 4, 10: 8, 20: 12 }
+/** Not-yet-seen Punish positions and Why questions per session. */
+export const EXTRAS: Record<number, { punish: number; why: number }> = { 5: { punish: 1, why: 2 }, 10: { punish: 3, why: 4 }, 20: { punish: 5, why: 6 } }
 /** A pause longer than this doesn't use up session time. */
 const LONGEST_PAUSE = 30_000
 /** Don't start teaching with less time than this left. */
 const TEACHING_TIME = 60_000
 
 interface Options {
-  /** All lines of the unlocked openings, in learning order. */
-  lines: Line[]
+  /** The unlocked openings, in learning order. */
+  openings: Opening[]
   cards: () => Cards
   minutes: number
   rng?: Rng
@@ -33,12 +35,22 @@ export class Session extends Practice {
   private rng: Rng
   private now: () => number
   private limit: number
+  private lines: Line[]
+  private punish: Line[]
+  private questions: Round[]
+  private left: { punish: number; why: number }
+  private lastWasExtra = false
+  private taughtBy = new Map<string, number>()
 
   constructor(private o: Options) {
     super()
     this.rng = o.rng ?? Math.random
     this.now = o.now ?? Date.now
     this.limit = NEW_LIMIT[o.minutes] ?? o.minutes
+    this.left = { ...(EXTRAS[o.minutes] ?? EXTRAS[10]) }
+    this.lines = o.openings.flatMap((x) => x.lines)
+    this.punish = o.openings.flatMap((x) => x.punish)
+    this.questions = whyRounds(this.lines)
     this.lastTouch = this.now()
     this.next()
   }
@@ -66,22 +78,22 @@ export class Session extends Practice {
 
   protected pick(): Round | undefined {
     if (this.timeLeft <= 0) return undefined
-    return this.review() ?? this.recall() ?? (this.taught < this.limit ? this.teach() : undefined) ?? this.practice(false) ?? this.teach() ?? this.practice(true)
+    return this.review() ?? this.recall() ?? this.extra() ?? (this.taught < this.limit ? this.teach() : undefined) ?? this.practice(false) ?? this.teach() ?? this.practice(true)
   }
 
-  private card = (line: Line, ply: number) => this.o.cards()[cardId(line.side, line.steps[ply].key)]
+  private card = (line: Line, ply: number) => this.o.cards()[line.steps[ply].card]
 
   /** The most overdue position, together with any other due positions close by in the same line. */
   private review(): Round | undefined {
     const now = this.now()
     const due = (line: Line, ply: number) => {
       const s = line.steps[ply]
-      return !!s?.mine && !this.asked.has(s.key) && isDue(this.card(line, ply), now)
+      return !!s?.mine && !this.asked.has(s.card) && isDue(this.card(line, ply), now)
     }
     let first = Infinity
     let places: { line: Line; ply: number }[] = []
-    for (const line of this.o.lines)
-      for (const ply of line.steps.keys()) {
+    for (const line of [...this.lines, ...this.punish])
+      for (const ply of this.punish.includes(line) ? [line.steps.length - 1] : line.steps.keys()) {
         if (!due(line, ply)) continue
         const at = this.card(line, ply)!.due
         if (at < first) [first, places] = [at, []]
@@ -89,6 +101,7 @@ export class Session extends Practice {
       }
     if (!places.length) return undefined
     const line = pickLeastPlayed([...new Set(places.map((p) => p.line))], this.counts, this.rng)
+    if (this.punish.includes(line)) return punishRound(line)
     let from = places.find((p) => p.line === line)!.ply
     let to = from
     for (let i = from - 2; i >= from - 4 && i >= 0; i -= 2) if (due(line, i)) from = i
@@ -104,24 +117,72 @@ export class Session extends Practice {
 
   private teach(): Round | undefined {
     if (this.timeLeft < TEACHING_TIME) return undefined
-    for (const line of this.o.lines) {
-      const fresh = [...line.steps.keys()].filter((i) => line.steps[i].mine && !this.card(line, i))
-      if (!fresh.length) continue
-      // Don't leave a single move over for next time.
-      const plies = fresh.slice(0, fresh.length === CHUNK + 1 ? CHUNK + 1 : CHUNK)
-      const start = Math.max(0, plies[0] - 1)
-      const end = plies[plies.length - 1] + 1
-      this.taught += plies.length
-      this.hintsNext = { line, start, end, mode: 'hints' }
-      this.recallNext = { line, start: 0, end, mode: 'recall' }
-      return { line, start, end, mode: 'teach' }
+    const freshIn = (line: Line) => [...line.steps.keys()].filter((i) => line.steps[i].mine && !this.card(line, i))
+    // Core lines first. With several openings open, take turns, starting with the newest.
+    const open = this.o.openings
+      .map((o, order) => {
+        const lines = o.lines.filter((l) => freshIn(l).length)
+        return { order, line: lines.find((l) => l.core) ?? lines[0], taught: this.taughtBy.get(o.id) ?? 0 }
+      })
+      .filter((x) => x.line)
+      .sort((a, b) => Number(!!b.line.core) - Number(!!a.line.core) || a.taught - b.taught || b.order - a.order)
+    if (!open.length) return undefined
+    const { line, taught } = open[0]
+    const fresh = freshIn(line)
+    // Don't leave a single move over for next time.
+    const plies = fresh.slice(0, fresh.length === CHUNK + 1 ? CHUNK + 1 : CHUNK)
+    const start = Math.max(0, plies[0] - 1)
+    const end = plies[plies.length - 1] + 1
+    this.taught += plies.length
+    this.taughtBy.set(line.opening, taught + plies.length)
+    this.hintsNext = { line, start, end, mode: 'hints' }
+    this.recallNext = { line, start: 0, end, mode: 'recall' }
+    return { line, start, end, mode: 'teach' }
+  }
+
+  /** A Punish position or a Why question, in between the other rounds. */
+  private extra(): Round | undefined {
+    if (this.lastWasExtra) {
+      this.lastWasExtra = false
+      return undefined
     }
-    return undefined
+    const round = this.left.punish > this.left.why ? (this.newPunish() ?? this.question()) : (this.question() ?? this.newPunish())
+    this.lastWasExtra = !!round
+    return round
+  }
+
+  /** Only positions the learner can reach with moves they have been taught. */
+  private newPunish(): Round | undefined {
+    if (this.left.punish <= 0) return undefined
+    const cards = this.o.cards()
+    const taught = new Set(this.lines.flatMap((l) => l.steps.filter((s) => s.mine).map((s) => s.card)))
+    const line = this.punish.find((p) => {
+      const before = p.steps.slice(0, -1).filter((s) => s.mine && taught.has(s.card))
+      return !cards[p.steps[p.steps.length - 1].card] && before.length > 0 && before.every((s) => cards[s.card])
+    })
+    if (!line) return undefined
+    this.left.punish--
+    return punishRound(line)
+  }
+
+  /** About moves the learner has already recalled, not ones they have only just seen. */
+  private question(): Round | undefined {
+    if (this.left.why <= 0) return undefined
+    const cards = this.o.cards()
+    const now = this.now()
+    const ready = this.questions.filter((r) => {
+      const step = r.line.steps[r.start]
+      const id = whyCard(step)
+      return (cards[step.card]?.box ?? 0) >= 1 && !this.asked.has(id) && (!cards[id] || isDue(cards[id], now))
+    })
+    if (!ready.length) return undefined
+    this.left.why--
+    return ready[Math.floor(this.rng() * ready.length)]
   }
 
   /** Play a line from memory as far as it has been taught. */
   private practice(endless: boolean): Round | undefined {
-    const known = this.o.lines.flatMap((line) => {
+    const known = this.lines.flatMap((line) => {
       let end = 0
       for (const [i, s] of line.steps.entries()) {
         if (!s.mine) continue

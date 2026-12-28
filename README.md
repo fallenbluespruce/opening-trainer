@@ -25,8 +25,10 @@ Every position has its own card (`src/lib/schedule.ts`). Right answers move the 
 
 Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for
 each of your moves, and ends with a `plan`. Use `branch` to share its first moves with another line.
+Give at least six moves a `quiz` (one right reason, two wrong ones), and list at least five `punish`
+positions: the moves up to the opponent's mistake, and the answer.
 Then run `npm run check-content`. It refuses illegal moves and any recommendation Stockfish rates
-more than half a pawn worse than the best move, and it saves the scores the app uses to explain mistakes.
+more than half a pawn worse than the best move, and any Punish answer that doesn't gain a real advantage, and it saves the scores the app uses to explain mistakes.
 
 ## License
 

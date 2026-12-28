@@ -4,7 +4,8 @@
 2. Spaced repetition per position, timed sessions, progress, streak, backup export/import
 3. Why and Punish exercises, plus Caro-Kann, Slav and London
 4. Chess.com import
-5. Play it out against a ~600-strength bot
+5. Game review: go through the last Chess.com game move by move (see below)
+6. Play it out against a ~600-strength bot
 
 ## Decisions to remember
 
@@ -28,5 +29,18 @@ not stuck on 600-level material.
   of about 200 points, and only move after the rating has settled in a new band, so a good or bad
   evening changes nothing. The level decides which lines are introduced and which opponent replies
   are common. Show it on screen, with a manual override. Without a connection, keep the last level.
-- Stage 5: the bot's strength follows the same level.
+- Stage 6: the bot's strength follows the same level.
 - Moving up never deletes or resets what has been learned.
+
+## Game review
+
+Requested during stage 3: review the last played Chess.com game the way a premium account can.
+
+- Stockfish runs on the phone, in the background, so it is free and works without an account.
+- Label every move (best, excellent, good, inaccuracy, mistake, blunder, plus book moves and missed
+  wins), with an accuracy score for both sides and a graph of who was ahead.
+- Explain each of the player's mistakes in plain English: what it allowed and what was better.
+- "Try again" from any mistake: play other moves and see how they hold up, with Stockfish replying.
+- Opens on the most recent game that wasn't abandoned; older games can be picked from a list.
+- Mistakes made inside a known opening line feed into the reviews.
+- Labels follow the same idea as Chess.com's but won't match exactly: their formula isn't public.

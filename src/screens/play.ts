@@ -1,10 +1,10 @@
 // Runs any practice: teaches moves, lets the learner play their side, and plays the opponent.
 import { Chess } from 'chess.js'
 import { Board } from '../board.ts'
-import { analysis } from '../content/index.ts'
-import { cardId, moveLabel, type Step } from '../lib/book.ts'
+import { analysis, openings } from '../content/index.ts'
+import { moveLabel, whyCard, type Step } from '../lib/book.ts'
 import { judge } from '../lib/judge.ts'
-import type { Practice } from '../lib/practice.ts'
+import { shuffle, type Practice } from '../lib/practice.ts'
 import type { Grade } from '../lib/schedule.ts'
 import { introducePosition, practicedToday, progress, record } from '../lib/store.ts'
 import { button, exercise, h, mount, planList } from '../ui.ts'
@@ -33,7 +33,9 @@ export function play(o: Options) {
   function startRound() {
     if (practice.done) return finish()
     board.face(practice.round.line.side)
+    ui.el.classList.toggle('quiz', practice.round.mode === 'why')
     if (practice.round.mode === 'teach') teach()
+    else if (practice.round.mode === 'why') question()
     else turn()
   }
 
@@ -72,6 +74,31 @@ export function play(o: Options) {
     const done = nextRound
   }
 
+  // --- Why questions ---
+
+  function question() {
+    const step = practice.step!
+    const { side } = practice.round.line
+    const quiz = step.quiz!
+    ui.progress(practice.progress)
+    board.show(step.fenAfter, step)
+    board.arrows([{ from: step.from, to: step.to, color: 'blue' }])
+    ui.say('', `Why does ${side === 'white' ? 'White' : 'Black'} play ${moveLabel(step)}?`)
+    const pick = (answer: string) => {
+      const right = answer === quiz.right
+      results.asked++
+      if (right) results.firstTry++
+      else practice.miss()
+      practicedToday()
+      record(whyCard(step), right ? 'right' : 'wrong')
+      practice.advance()
+      ui.el.classList.remove('quiz')
+      ui.say(right ? 'good' : 'bad', right ? 'Exactly' : 'Not quite', right ? null : h('p', {}, h('b', {}, `${quiz.right}.`)), step.why)
+      ui.actions(button('Continue', nextRound, 'primary'))
+    }
+    ui.actions(...shuffle([quiz.right, ...quiz.wrong]).map((a) => button(a, () => pick(a))))
+  }
+
   // --- Playing ---
 
   function turn(praise?: string) {
@@ -89,8 +116,8 @@ export function play(o: Options) {
   }
 
   function ask(step: Step, praise?: string) {
-    const { side } = practice.round.line
-    const id = cardId(side, step.key)
+    const id = step.card
+    const punish = practice.round.mode === 'punish'
     const isNew = !progress.cards[id]
     const before = last()
     const hints = practice.round.mode === 'hints'
@@ -134,7 +161,7 @@ export function play(o: Options) {
             introducePosition(id)
           } else save(hinted ? 'hint' : 'right')
         }
-        if (hints && isNew) results.learned.set(step.key, step)
+        if (hints && isNew) results.learned.set(step.card, step)
         board.show(step.fenAfter, step)
         practice.advance()
         return turn(`${step.san} was right. ${step.why}`)
@@ -142,7 +169,7 @@ export function play(o: Options) {
       if (forced) return reveal()
       if (verdict.kind === 'sound') {
         ready()
-        ui.say('good', `${san} is a sound move too`, 'It just isn’t the line we’re practicing. Can you find the other one?')
+        ui.say('good', `${san} is a sound move too`, punish ? 'There’s another one we have in mind. Can you find it?' : 'It just isn’t the line we’re practicing. Can you find the other one?')
         ui.actions(button('Hint', hint), button('Show me', reveal))
         return
       }
@@ -156,14 +183,20 @@ export function play(o: Options) {
     }
 
     ready()
-    if (practice.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
+    if (punish) ui.say('', 'Punish the mistake', `${before!.san} was a mistake. What’s your best reply?`)
+    else if (practice.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
     else if (hints) ui.say('', 'Your move', step.hint)
-    else ui.say('', 'Your move', before ? `Your opponent played ${moveLabel(before)}.` : 'Start the game.', praise ? h('p', { class: 'small' }, praise) : null)
+    else ui.say('', 'Your move', before ? `Your opponent played ${moveLabel(before)}.` : `Start the ${openings[practice.round.line.opening].name}.`, praise ? h('p', { class: 'small' }, praise) : null)
     ui.actions(hints ? null : button('Hint', hint), button('Show me', reveal))
   }
 
   function roundEnd() {
-    const { line, end, repeat } = practice.round
+    const { line, end, repeat, mode } = practice.round
+    if (mode === 'punish') {
+      ui.say('good', line.name, last()!.why)
+      ui.actions(button('Continue', nextRound, 'primary'))
+      return
+    }
     if (!repeat && end === line.steps.length) {
       ui.say('good', `Line complete: ${line.name}`, planList(line.plan))
       ui.actions(button('Continue', nextRound, 'primary'))

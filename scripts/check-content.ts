@@ -2,6 +2,7 @@
 //
 // 1. Every move is legal, and every line has the explanations and plan it needs.
 // 2. Stockfish agrees that every recommended move is sound.
+// 3. Stockfish agrees that every Punish position was a real mistake and that our answer gains an advantage.
 // It also saves Stockfish's scores for every legal move, which the app uses to explain mistakes.
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
@@ -13,11 +14,13 @@ import { Engine } from './engine.ts'
 
 const DEPTH_ALL = 12 // every legal move
 const DEPTH_BEST = 18 // recommended move against the best move
+const PUNISH_MIN = 50 // a punishment must leave us at least this far ahead, and the mistake must have cost this much
+const WINNING = 150 // unless we were already winning and this is the way to cash in
 const dir = new URL('../src/content/', import.meta.url)
 const problems: string[] = []
 
-type Job = { step: Step; file: string; where: string }
-type Deep = { best: string; bestCp: number; cp: number }
+type Job = { step: Step; file: string; where: string; /** Position before the opponent's mistake, for Punish positions. */ before?: string }
+type Deep = { best: string; bestCp: number; cp: number; /** What the opponent's mistake was worth. */ gain?: number }
 type Saved = Analysis & { deep: Record<string, Deep & { san: string; depth: number }> }
 
 const jobs: Job[] = []
@@ -39,17 +42,20 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
   const now: Saved = { depth: DEPTH_ALL, positions: {}, deep: {} }
   saved.set(file, now)
   const seen = new Set<string>()
-  for (const line of opening.lines)
-    for (const step of line.steps) {
-      if (!step.mine || seen.has(step.key)) continue
+  const punish = new Set(opening.punish)
+  for (const line of [...opening.lines, ...opening.punish])
+    for (const [ply, step] of line.steps.entries()) {
+      const answer = punish.has(line)
+      if (!step.mine || seen.has(step.key) || (answer && ply < line.steps.length - 1)) continue
       seen.add(step.key)
+      const before = answer ? line.steps[ply - 1].fen : undefined
       const where = `${file} / ${line.id} / ${moveLabel(step)}`
       const deep = old?.deep[step.key]
-      if (old?.depth === DEPTH_ALL && old.positions[step.key] && deep?.san === step.san && deep.depth === DEPTH_BEST) {
+      if (old?.depth === DEPTH_ALL && old.positions[step.key] && deep?.san === step.san && deep.depth === DEPTH_BEST && (!answer || deep.gain !== undefined)) {
         now.positions[step.key] = old.positions[step.key]
         now.deep[step.key] = deep
       }
-      jobs.push({ step, file, where })
+      jobs.push({ step, file, where, before })
     }
 }
 
@@ -65,7 +71,7 @@ function save(file: string) {
   writeFileSync(new URL(`analysis/${file}`, dir), JSON.stringify(saved.get(file)) + '\n')
 }
 
-async function run(engine: Engine, { step, file }: Job) {
+async function run(engine: Engine, { step, file, before }: Job) {
   const legal = new Chess(step.fen).moves({ verbose: true })
   const all = await engine.analyse(step.fen, { depth: DEPTH_ALL, multipv: legal.length })
   const best = Math.max(...all.map((s) => s.cp))
@@ -82,9 +88,11 @@ async function run(engine: Engine, { step, file }: Job) {
   }
   const [top] = await engine.analyse(step.fen, { depth: DEPTH_BEST })
   const [ours] = await engine.analyse(step.fen, { depth: DEPTH_BEST, only: [step.from + step.to] })
+  // The opponent's best score before the mistake, seen from their side, plus ours after it.
+  const gain = before ? top.cp + (await engine.analyse(before, { depth: DEPTH_BEST }))[0].cp : undefined
   const target = saved.get(file)!
   target.positions[step.key] = scores
-  target.deep[step.key] = { san: step.san, depth: DEPTH_BEST, best: toSan(step.fen, [top.pv[0]])[0], bestCp: top.cp, cp: ours.cp }
+  target.deep[step.key] = { san: step.san, depth: DEPTH_BEST, best: toSan(step.fen, [top.pv[0]])[0], bestCp: top.cp, cp: ours.cp, gain }
   save(file) // after every position, so an interrupted run can pick up where it stopped
 }
 
@@ -99,12 +107,16 @@ await Promise.all(
 )
 
 const pawns = (cp: number) => (cp / 100).toFixed(2)
-for (const { step, file, where } of jobs) {
+for (const { step, file, where, before } of jobs) {
   const { positions, deep } = saved.get(file)!
   const d = deep[step.key]
   const loss = d.bestCp - d.cp
   const bad = loss > SOUND_LOSS || d.cp < SOUND_FLOOR
   if (bad) problems.push(`${where}: Stockfish prefers ${d.best} (${pawns(d.bestCp)}) to our ${step.san} (${pawns(d.cp)})`)
+  if (before) {
+    if (d.cp < PUNISH_MIN) problems.push(`${where}: ${step.san} doesn't gain a real advantage (${pawns(d.cp)})`)
+    else if (d.gain! < PUNISH_MIN && d.cp < WINNING) problems.push(`${where}: the opponent's move wasn't much of a mistake (${pawns(d.gain!)})`)
+  }
   if (process.argv.includes('--verbose')) console.log(`${bad ? 'BAD ' : 'ok  '}${where}: ${pawns(d.cp)}, best ${d.best} ${pawns(d.bestCp)}`)
   for (const san of Object.keys(step.mistakes ?? {}))
     if (!positions[step.key][san]?.pv) problems.push(`${where}: "${san}" is described as a mistake, but Stockfish thinks it is fine`)

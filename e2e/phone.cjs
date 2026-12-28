@@ -1,5 +1,5 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
-// PART=lines or PART=session runs half of it.
+// PART=lines, session or quiz runs one part of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
@@ -49,8 +49,9 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     const click = (name) => page.getByRole('button', { name, exact: true }).click()
 
     await page.goto(url)
-    if (PART !== 'lines') await session()
-    if (PART !== 'session') await linesAndOffline()
+    if (!PART || PART === 'quiz') { await quizzes(); await page.evaluate(() => localStorage.clear()); await page.reload() }
+    if (!PART || PART === 'session') await session()
+    if (!PART || PART === 'lines') await linesAndOffline()
     assert.deepEqual(errors.filter((e) => !/ERR_INTERNET|Failed to load/.test(e)), [])
     console.log('Phone test passed:', PART || 'all')
 
@@ -64,7 +65,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await click('Now play it yourself')
     const four = [['e2', 'e4', 'Claim'], ['g1', 'f3', 'Develop'], ['f1', 'c4', 'weakest'], ['c2', 'c3', 'small pawn']]
     for (const [a, b, hint] of four) { await page.locator('.message p', { hasText: hint }).waitFor(); await tap(a, b) }
-    await page.locator('.message p', { hasText: 'Start the game' }).waitFor() // now from memory
+    await page.locator('.message p', { hasText: 'Start the Italian Game' }).waitFor() // now from memory
     await shot('memory')
     await tap('e2', 'e4')
     await page.locator('.message p', { hasText: '1… e5' }).waitFor()
@@ -102,9 +103,70 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.getByText('4 learning').waitFor()
     }
 
+    // Unlock the Caro-Kann, play it as Black, then the Punish and Why exercises.
+    async function quizzes() {
+    await page.getByRole('button', { name: 'Unlock Caro-Kann now' }).click()
+    await page.getByText('Opens when you know the Caro-Kann').waitFor()
+    await shot('unlocked')
+    const caro = page.locator('#caro-kann')
+    const menu = async (name) => { await caro.getByText('Choose what to practice').click(); await caro.getByRole('button', { name }).click() }
+
+    await click('Start') // the newly unlocked opening is taught first
+    await heading('Advance')
+    await click('Next'); await click('Next')
+    await heading('You play 1… c6')
+    await page.locator('.orientation-black').waitFor()
+    await shot('black')
+    await page.getByRole('button', { name: 'Close' }).click()
+
+    const flip = (sq) => String.fromCharCode(201 - sq.charCodeAt(0)) + (9 - sq[1]) // the board is turned around
+    await menu('Punish mistakes')
+    const setups = require('../src/content/caro-kann.json').punish
+    const { Chess } = await import('chess.js')
+    let first = true
+    for (let i = 0; i < setups.length; i++) {
+      await heading('Punish the mistake')
+      await page.waitForTimeout(300) // let the pieces settle, then read the squares off the board
+      const size = (await page.locator('cg-board').boundingBox()).width / 8
+      const seen = (await page.locator('cg-board piece').evaluateAll((all) => all.map((e) => e.style.transform.match(/[\d.]+/g).map(Number)))).map(([x, y = 0]) => flip(String.fromCharCode(97 + Math.round(x / size)) + (8 - Math.round(y / size)))).sort().join()
+      const p = setups.find((x) => { const c = new Chess(); x.setup.split(' ').forEach((m) => c.move(m)); return c.board().flat().filter(Boolean).map((q) => q.square).sort().join() === seen })
+      assert(p, 'the position on the board is one of the Punish positions')
+      const c = new Chess(); p.setup.split(' ').forEach((m) => c.move(m))
+      const m = c.move(p.answer)
+      if (first) await shot('punish')
+      await tap(flip(m.from), flip(m.to))
+      await heading(p.name)
+      if (first) { await page.waitForTimeout(250); await shot('punished') }
+      first = false
+      await click('Continue')
+    }
+    await page.getByText('7 of 7 moves right').waitFor()
+    await click('Back to home')
+    await caro.getByText('7 of 7 mistakes punished').waitFor()
+
+    await menu('Why questions')
+    await heading('Why does Black play')
+    await page.waitForTimeout(250); await shot('why')
+    // The answers and the whole board have to fit on the screen without scrolling.
+    const box = await page.locator('.actions button').last().boundingBox()
+    assert(box.y + box.height <= page.viewportSize().height, 'all answers are visible')
+    const quiz = require('../src/content/caro-kann.json').lines.flatMap((l) => l.moves).filter((m) => m.quiz)
+    const answers = await page.locator('.actions button').allInnerTexts()
+    await click(answers.find((a) => quiz.some((m) => m.quiz.wrong.includes(a)) && !quiz.some((m) => m.quiz.right === a)))
+    await heading('Not quite')
+    await shot('why-wrong')
+    await click('Continue')
+    await heading('Why does Black play')
+    await click((await page.locator('.actions button').allInnerTexts()).find((a) => quiz.some((m) => m.quiz.right === a)))
+    await heading('Exactly')
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByText('Why question.').first().waitFor()
+    await page.getByRole('button', { name: 'Back to home' }).click()
+    }
+
     // Learn a line, go offline, then drill all six.
     async function linesAndOffline() {
-    const openLine = async (name) => { await page.getByText('Practice one line').click(); await page.getByRole('button', { name }).click() }
+    const openLine = async (name) => { await page.getByText('Choose what to practice').first().click(); await page.getByRole('button', { name }).click() }
     await openLine('Main line')
     await click('Next'); await click('Next'); await click('Next')
     await heading('You play 2. Nf3')
@@ -155,7 +217,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await shot('home-after')
 
     // Drill all six lines, playing by reading the board from the app's own prompts ("Show me").
-    await page.getByText('Practice one line').click(); await click('Drill all six lines from memory')
+    await page.getByText('Choose what to practice').first().click(); await click('Drill all lines from memory')
     let n = 0
     const replies = new Set(), known = new Map()
     for (;;) {
