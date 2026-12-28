@@ -10,4 +10,6 @@ try {
 } catch {
   // Offline use isn't available here; everything else still works.
 }
+// Ask the phone not to clear saved progress when it is short of space.
+navigator.storage?.persist?.().catch(() => {})
 home()

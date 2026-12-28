@@ -15,6 +15,12 @@ See [PLAN.md](PLAN.md) for the build stages.
 | `npm run test:phone` | Play through the built app in an emulated phone (needs Playwright) |
 | `npm run build` | Build the finished site into `dist` |
 
+## How reviews work
+
+Every position has its own card (`src/lib/schedule.ts`). Right answers move the next review out to
+1, 3, 7, 16, 35 and then 80 days. A miss comes back in the same session and again the next day.
+`src/lib/session.ts` builds a timed session: due reviews, then a few new moves, then practice.
+
 ## Adding chess content
 
 Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for

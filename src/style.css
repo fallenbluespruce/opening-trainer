@@ -55,9 +55,23 @@ button:active { filter: brightness(0.92); }
 .home h1 { font-size: 38px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
 .home h2 { font-size: 20px; margin: 32px 0 10px; }
 .lead { margin: 8px 0 20px; color: var(--muted); }
-.meter { display: flex; gap: 6px; margin-bottom: 6px; }
-.meter i { flex: 1; height: 10px; border-radius: 5px; background: var(--line); }
-.meter i.on { background: var(--good); }
+.meter { display: flex; gap: 3px; height: 14px; margin-bottom: 8px; }
+.meter i { flex: 0 1 0; background: var(--line); border-radius: 4px; }
+.meter i.known, .key .known::before { background: var(--good); }
+.meter i.learning, .key .learning::before { background: var(--blue); }
+.key { display: flex; gap: 18px; font-size: 15px; font-weight: 600; }
+.key span::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-inline-end: 6px; border-radius: 3px; background: var(--line); }
+.key + .small { margin-top: 6px; }
+.choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--raised); }
+.choice button { min-height: 46px; padding: 8px; border-radius: 12px; background: none; color: var(--muted); }
+.choice button[aria-pressed='true'] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px #0003; }
+.start { width: 100%; min-height: 68px; margin-top: 12px; font-size: 22px; font-weight: 750; }
+.wide { width: 100%; margin-top: 20px; }
+details { margin-top: 20px; }
+summary { padding: 14px 0; font-weight: 650; cursor: pointer; }
+.moves { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); font: 16px/1.4 inherit; font-family: inherit; }
+.status { margin-top: 18px; }
 .stack { display: grid; gap: 10px; margin-top: 22px; }
 .lines { display: grid; border-top: 1px solid var(--line); }
 .lines button {
@@ -73,7 +87,7 @@ button:active { filter: brightness(0.92); }
 .later li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .warning { margin-top: 24px; color: var(--bad); }
 .summary section { padding: 12px 0; border-top: 1px solid var(--line); }
-.summary section small { margin-inline-start: 10px; }
+.summary section small { display: block; }
 
 /* Exercises: the whole screen, buttons at the bottom within thumb reach */
 .exercise {

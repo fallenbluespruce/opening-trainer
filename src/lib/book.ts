@@ -45,6 +45,9 @@ export interface Step extends MoveData {
 
 export interface Line extends Omit<LineData, 'moves' | 'branch'> {
   steps: Step[]
+  /** Id of the opening this line belongs to, and the side the learner plays. */
+  opening: string
+  side: Side
   /** Number of half-moves shared with the line this one branches from. */
   sharedPlies: number
 }
@@ -55,6 +58,9 @@ export interface Opening extends Omit<OpeningData, 'lines'> {
 
 /** Same position = same key, whatever the move order that led there. */
 export const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
+
+/** Progress is saved under this name. */
+export const cardId = (side: Side, key: string) => `${side}|${key}`
 
 export function buildOpening(data: OpeningData): Opening {
   const raw = new Map<string, MoveData[]>()
@@ -83,7 +89,7 @@ export function buildOpening(data: OpeningData): Opening {
       return { ...m, fen, key: positionKey(fen), fenAfter: chess.fen(), from: played.from, to: played.to, mine }
     })
     const { branch: _b, moves: _m, ...rest } = line
-    return { ...rest, steps, sharedPlies: prefix.length }
+    return { ...rest, opening: data.id, side: data.side, steps, sharedPlies: prefix.length }
   })
   return { ...data, lines }
 }

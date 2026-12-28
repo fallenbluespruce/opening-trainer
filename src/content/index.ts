@@ -12,9 +12,7 @@ export const ORDER = [
   { id: 'london', name: 'London System', side: 'White' },
 ]
 
-export const openings: Record<string, { opening: Opening; analysis: Analysis }> = Object.fromEntries(
-  Object.entries(files).map(([path, data]) => [
-    data.id,
-    { opening: buildOpening(data), analysis: scores[path.replace('./', './analysis/')] },
-  ]),
-)
+export const openings: Record<string, Opening> = Object.fromEntries(Object.values(files).map((data) => [data.id, buildOpening(data)]))
+
+/** Stockfish scores for every position in the app. */
+export const analysis: Analysis = { depth: 0, positions: Object.assign({}, ...Object.values(scores).map((s) => s.positions)) }

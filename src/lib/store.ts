@@ -1,38 +1,50 @@
 // Progress, saved on this device only.
+import { answer, introduce, localDay, type Card, type Cards, type Grade } from './schedule.ts'
+
 const KEY = 'opening-trainer'
 
-export interface PositionStats {
-  right: number
-  wrong: number
-  /** Time of the last attempt, in milliseconds. */
-  last: number
-}
-
 export interface Progress {
-  version: 1
-  learned: string[] // "<opening>/<line>"
-  positions: Record<string, PositionStats> // "<side>|<position key>"
+  version: 2
+  /** "<side>|<position key>" */
+  cards: Cards
+  /** Local dates with practice, e.g. "2026-12-28". */
+  days: string[]
+  /** Last chosen session length. */
+  minutes: number
 }
 
-const empty = (): Progress => ({ version: 1, learned: [], positions: {} })
+const empty = (): Progress => ({ version: 2, cards: {}, days: [], minutes: 5 })
+const isNumber = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
+const isCard = (c: Card) => !!c && Number.isInteger(c.box) && c.box >= 0 && c.box <= 6 && [c.due, c.right, c.wrong, c.last].every(isNumber)
 
-/** Used when the browser refuses to store anything (e.g. some private modes). */
-export let storageWorks = true
-
-export function parseProgress(text: string | null): Progress {
-  if (!text) return empty()
+/** Reads saved progress or a backup. Returns undefined if it isn't usable. */
+export function readProgress(text: string): Progress | undefined {
+  let p
   try {
-    const p = JSON.parse(text)
-    if (p?.version !== 1 || !Array.isArray(p.learned) || typeof p.positions !== 'object' || !p.positions) return empty()
-    return p
+    p = JSON.parse(text)
   } catch {
-    return empty()
+    return undefined
   }
+  const isMap = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x)
+  if (p?.version === 1 && isMap(p.positions)) {
+    // Stage 1 only counted right and wrong answers. Everything practiced then is due for review now.
+    const cards: Cards = {}
+    for (const [id, s] of Object.entries<any>(p.positions)) {
+      const card = { box: s?.right > s?.wrong ? 1 : 0, due: 0, right: s?.right, wrong: s?.wrong, last: s?.last }
+      if (isCard(card)) cards[id] = card
+    }
+    return { ...empty(), cards }
+  }
+  if (p?.version !== 2 || !isMap(p.cards) || !Array.isArray(p.days)) return undefined
+  if (!Object.values<Card>(p.cards).every(isCard) || !p.days.every((d: unknown) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d))) return undefined
+  return { version: 2, cards: p.cards, days: p.days, minutes: [5, 10, 20].includes(p.minutes) ? p.minutes : 5 }
 }
 
-let progress: Progress = empty()
+/** False when the browser refuses to store anything (e.g. some private modes). */
+export let storageWorks = true
+export let progress: Progress = empty()
 try {
-  progress = parseProgress(localStorage.getItem(KEY))
+  progress = readProgress(localStorage.getItem(KEY) ?? '') ?? empty()
 } catch {
   storageWorks = false
 }
@@ -45,18 +57,34 @@ function save() {
   }
 }
 
-export const isLearned = (opening: string, line: string) => progress.learned.includes(`${opening}/${line}`)
-
-export function markLearned(opening: string, line: string) {
-  if (isLearned(opening, line)) return
-  progress.learned.push(`${opening}/${line}`)
+export function record(id: string, grade: Grade, now = Date.now()) {
+  progress.cards[id] = answer(progress.cards[id], grade, now)
   save()
 }
 
-export function recordAttempt(side: string, key: string, right: boolean) {
-  const id = `${side}|${key}`
-  const s = (progress.positions[id] ??= { right: 0, wrong: 0, last: 0 })
-  s[right ? 'right' : 'wrong']++
-  s.last = Date.now()
+export function introducePosition(id: string, now = Date.now()) {
+  progress.cards[id] ??= introduce(now)
   save()
+}
+
+export function practicedToday(now = Date.now()) {
+  const day = localDay(now)
+  if (!progress.days.includes(day)) progress.days.push(day)
+  save()
+}
+
+export function setMinutes(minutes: number) {
+  progress.minutes = minutes
+  save()
+}
+
+export const backup = () => JSON.stringify(progress)
+
+/** Replaces all progress with a backup. Returns false, changing nothing, if the backup isn't valid. */
+export function restore(text: string) {
+  const p = readProgress(text.trim())
+  if (!p) return false
+  progress = p
+  save()
+  return true
 }

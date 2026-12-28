@@ -1,67 +1,116 @@
-// The learner plays their side of a line; the app plays the opponent. Used by Drill and by Learn's replay.
+// Runs any practice: teaches moves, lets the learner play their side, and plays the opponent.
 import { Chess } from 'chess.js'
 import { Board } from '../board.ts'
-import { moveLabel, type Opening } from '../lib/book.ts'
-import type { Drill } from '../lib/drill.ts'
-import { judge, type Analysis } from '../lib/judge.ts'
-import { recordAttempt } from '../lib/store.ts'
+import { analysis } from '../content/index.ts'
+import { cardId, moveLabel, type Step } from '../lib/book.ts'
+import { judge } from '../lib/judge.ts'
+import type { Practice } from '../lib/practice.ts'
+import type { Grade } from '../lib/schedule.ts'
+import { introducePosition, practicedToday, progress, record } from '../lib/store.ts'
 import { button, exercise, h, mount, planList } from '../ui.ts'
+import { summary, type Results } from './summary.ts'
 
 interface Options {
   title: string
-  opening: Opening
-  analysis: Analysis
-  drill: Drill
-  /** Show a hint before each move. */
-  hints: boolean
+  practice: Practice
   onExit: () => void
   again: () => void
-  onFinish?: () => void
 }
 
 const REPLY_DELAY = 550
+const NEXT_DELAY = 1100
 
 export function play(o: Options) {
-  const { drill } = o
-  const board = new Board(o.opening.side)
-  const ui = exercise(o.title, board.el, o.onExit)
+  const { practice } = o
+  const board = new Board()
+  const results: Results = { asked: 0, firstTry: 0, learned: new Map() }
+  const ui = exercise(o.title, board.el, () => (results.asked ? finish() : o.onExit()))
   let timer = 0
-  let asked = 0
-  let firstTry = 0
+  const later = (fn: () => void, ms: number) => (timer = window.setTimeout(fn, ms))
 
-  const last = () => drill.round.line.steps[drill.ply - 1]
+  const last = (): Step | undefined => practice.round.line.steps[practice.ply - 1]
 
-  function turn(praise?: string) {
-    ui.progress(drill.progress)
-    if (drill.roundOver) return roundEnd()
-    const step = drill.step!
-    if (!step.mine) {
-      board.show(step.fen, last())
-      ui.actions()
-      timer = window.setTimeout(() => {
-        board.show(step.fenAfter, step)
-        drill.advance()
-        turn(praise)
-      }, REPLY_DELAY)
-      return
-    }
-    ask(praise)
+  function startRound() {
+    if (practice.done) return finish()
+    board.face(practice.round.line.side)
+    if (practice.round.mode === 'teach') teach()
+    else turn()
   }
 
-  function ask(praise?: string) {
-    const step = drill.step!
+  function nextRound() {
+    practice.next()
+    startRound()
+  }
+
+  // --- Teaching: step through with explanations ---
+
+  function teach() {
+    const { line, start, end } = practice.round
+    const whole = end === line.steps.length
+    let shown = start // half-moves currently on the board
+
+    function draw() {
+      const step = line.steps[shown - 1]
+      board.show(step?.fenAfter ?? line.steps[0].fen, step)
+      ui.progress(practice.progress)
+      if (shown === start) {
+        const from = start ? `You already know the moves so far. Now for what comes after ${moveLabel(step)}.` : 'Tap Next to see each move and why it’s played.'
+        ui.say('', line.name, line.summary, from)
+      } else {
+        if (step.mine) board.arrows([{ from: step.from, to: step.to, color: 'green' }])
+        ui.say(step.mine ? 'good' : '', `${step.mine ? 'You play' : 'Opponent plays'} ${moveLabel(step)}`, step.why)
+      }
+      const back = button('Back', () => (shown--, draw()))
+      back.disabled = shown === start
+      ui.actions(back, shown < end ? button('Next', () => (shown++, draw()), 'primary') : whole ? button('Next', plan, 'primary') : button('Now play it yourself', done, 'primary'))
+    }
+    function plan() {
+      ui.say('', 'Your plan from here', planList(line.plan))
+      ui.actions(button('Back', draw), button('Now play it yourself', done, 'primary'))
+    }
+    draw()
+    const done = nextRound
+  }
+
+  // --- Playing ---
+
+  function turn(praise?: string) {
+    ui.progress(practice.progress)
+    if (practice.roundOver) return roundEnd()
+    const step = practice.step!
+    if (step.mine) return ask(step, praise)
+    board.show(step.fen, last())
+    ui.actions()
+    later(() => {
+      board.show(step.fenAfter, step)
+      practice.advance()
+      turn(praise)
+    }, REPLY_DELAY)
+  }
+
+  function ask(step: Step, praise?: string) {
+    const { side } = practice.round.line
+    const id = cardId(side, step.key)
+    const isNew = !progress.cards[id]
     const before = last()
+    const hints = practice.round.mode === 'hints'
     let missed = false
+    let hinted = false
     let forced = false // the answer is showing, and the learner has to play it
 
+    const save = (grade: Grade) => {
+      practicedToday()
+      record(id, grade)
+    }
     const miss = () => {
       if (missed) return
       missed = true
-      drill.miss()
-      recordAttempt(o.opening.side, step.key, false)
+      practice.miss()
+      save('wrong')
     }
     const ready = () => board.show(step.fen, before, onMove)
     const hint = () => {
+      hinted = true
       ui.say('', 'Hint', step.hint)
       ui.actions(button('Show me', reveal))
     }
@@ -75,21 +124,22 @@ export function play(o: Options) {
     }
 
     function onMove(san: string) {
-      const verdict = judge(step, san, o.analysis)
+      const verdict = judge(step, san, analysis)
       if (verdict.kind === 'correct') {
-        asked++
+        results.asked++
         if (!missed) {
-          firstTry++
-          recordAttempt(o.opening.side, step.key, true)
+          results.firstTry++
+          if (hints) {
+            practicedToday()
+            introducePosition(id)
+          } else save(hinted ? 'hint' : 'right')
         }
+        if (hints && isNew) results.learned.set(step.key, step)
         board.show(step.fenAfter, step)
-        drill.advance()
-        return turn(`${step.san}: ${step.why}`)
+        practice.advance()
+        return turn(`${step.san} was right. ${step.why}`)
       }
-      if (forced) {
-        reveal()
-        return
-      }
+      if (forced) return reveal()
       if (verdict.kind === 'sound') {
         ready()
         ui.say('good', `${san} is a sound move too`, 'It just isn’t the line we’re practicing. Can you find the other one?')
@@ -106,46 +156,29 @@ export function play(o: Options) {
     }
 
     ready()
-    if (drill.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
-    else if (o.hints) ui.say('', 'Your move', step.hint)
+    if (practice.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
+    else if (hints) ui.say('', 'Your move', step.hint)
     else ui.say('', 'Your move', before ? `Your opponent played ${moveLabel(before)}.` : 'Start the game.', praise ? h('p', { class: 'small' }, praise) : null)
-    ui.actions(!o.hints || drill.round.repeat ? button('Hint', hint) : null, button('Show me', reveal))
+    ui.actions(hints ? null : button('Hint', hint), button('Show me', reveal))
   }
 
   function roundEnd() {
-    const { line, repeat } = drill.round
-    const go = () => {
-      drill.next()
-      if (drill.done) finish()
-      else turn()
-    }
-    if (repeat) {
-      ui.say('good', 'That’s it', last().why)
-    } else {
+    const { line, end, repeat } = practice.round
+    if (!repeat && end === line.steps.length) {
       ui.say('good', `Line complete: ${line.name}`, planList(line.plan))
+      ui.actions(button('Continue', nextRound, 'primary'))
+      return
     }
-    ui.actions(button('Continue', go, 'primary'))
+    ui.say('good', 'That’s it', last()!.why)
+    ui.actions()
+    later(nextRound, NEXT_DELAY)
   }
 
-  function finish() {
-    o.onFinish?.()
-    const missed = [...drill.missed.values()]
-    const names = [...new Set(drill.finishedLines.map((l) => l.name))]
-    mount(
-      h('main', { class: 'home summary' },
-        h('h1', {}, missed.length ? 'Session done' : 'No mistakes!'),
-        h('p', { class: 'lead' }, `${firstTry} of ${asked} moves right on the first try.`),
-        h('h2', {}, 'What you played'),
-        h('ul', { class: 'later' }, ...names.map((n) => h('li', {}, h('b', {}, n)))),
-        missed.length > 0 && h('h2', {}, 'What to remember'),
-        ...missed.map((m) => h('section', {}, h('b', {}, moveLabel(m.step)), h('small', {}, m.line.name), h('p', {}, m.step.why!))),
-        h('div', { class: 'stack' }, button('Back to home', o.onExit, 'primary'), button(o.hints ? 'Go through it again' : 'Drill again', o.again))),
-    )
-  }
+  const finish = () => summary({ practice, results, onExit: o.onExit, again: o.again })
 
   mount(ui.el, () => {
     clearTimeout(timer)
     board.destroy()
   })
-  turn()
+  startRound()
 }

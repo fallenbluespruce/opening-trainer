@@ -1,40 +1,59 @@
 import { ORDER, openings } from '../content/index.ts'
-import { Drill } from '../lib/drill.ts'
-import { isLearned, storageWorks } from '../lib/store.ts'
+import type { Line } from '../lib/book.ts'
+import { Drill, Lesson } from '../lib/practice.ts'
+import { streak } from '../lib/schedule.ts'
+import { Session } from '../lib/session.ts'
+import { standing, upcoming } from '../lib/stats.ts'
+import { progress, setMinutes, storageWorks } from '../lib/store.ts'
 import { button, h, mount } from '../ui.ts'
-import { learn } from './learn.ts'
+import { backupScreen } from './backup.ts'
 import { play } from './play.ts'
 
+function start() {
+  const { minutes } = progress
+  const lines = openings.italian.lines
+  play({ title: `${minutes}-minute session`, practice: new Session({ lines, cards: () => progress.cards, minutes }), onExit: home, again: start })
+}
+
+const learn = (line: Line) => play({ title: line.name, practice: new Lesson(line), onExit: home, again: () => learn(line) })
+const drill = (lines: Line[]) => play({ title: 'Drill', practice: new Drill(lines, lines.length), onExit: home, again: () => drill(lines) })
+
 export function home() {
-  const { opening, analysis } = openings.italian
-  const learned = opening.lines.filter((l) => isLearned(opening.id, l.id))
-  const next = opening.lines.find((l) => !isLearned(opening.id, l.id))
-  const drill = (lines = opening.lines, rounds = 4) =>
-    play({ title: 'Drill', opening, analysis, drill: new Drill(lines, rounds), hints: false, onExit: home, again: () => drill(lines, rounds) })
-  const drillLearned = () => drill(learned, learned.length === 1 ? 2 : 4)
+  const now = Date.now()
+  const opening = openings.italian
+  const { cards } = progress
+  const s = standing(opening.lines, cards)
+  const due = upcoming(opening.lines, cards, now).now
+  const days = streak(progress.days, now)
+  const today = due ? `${due} ${due === 1 ? 'position' : 'positions'} to review` : s.fresh ? 'New moves are ready' : 'All caught up. Extra practice is always fine.'
 
   mount(
-    h(
-      'main',
-      { class: 'home' },
-      h('h1', {}, opening.name),
-      h('p', { class: 'lead' }, `You play White. ${opening.tagline}.`),
-      h('div', { class: 'meter', role: 'img', 'aria-label': `${learned.length} of ${opening.lines.length} lines learned` },
-        ...opening.lines.map((l) => h('i', { class: isLearned(opening.id, l.id) ? 'on' : '' }))),
-      h('p', { class: 'small' }, `${learned.length} of ${opening.lines.length} lines learned`),
-      h('div', { class: 'stack' },
-        next ? button(`Learn: ${next.name}`, () => learn(next), 'primary') : button('Drill from memory', drillLearned, 'primary'),
-        next && learned.length > 0 && button(`Drill what I’ve learned (${learned.length})`, drillLearned),
-        next && button('Drill all six lines anyway', () => drill(opening.lines, 6), 'quiet')),
-      h('h2', {}, 'Lines'),
-      h('div', { class: 'lines' },
-        ...opening.lines.map((l) =>
-          h('button', { type: 'button', onclick: () => learn(l) },
-            h('span', {}, h('b', {}, l.name), h('small', {}, l.summary)),
-            h('em', { class: isLearned(opening.id, l.id) ? 'done' : '' }, isLearned(opening.id, l.id) ? '✓ Learned' : 'New')))),
+    h('main', { class: 'home' },
+      h('h1', {}, 'Opening Trainer'),
+      h('p', { class: 'lead' }, days ? `${days}-day streak. ${today}.`.replace('..', '.') : `${today}.`.replace('..', '.')),
+      h('div', { class: 'choice', role: 'group', 'aria-label': 'Session length' },
+        ...[5, 10, 20].map((m) =>
+          h('button', { type: 'button', 'aria-pressed': String(m === progress.minutes), onclick: () => (setMinutes(m), home()) }, `${m} min`))),
+      button('Start', start, 'primary start'),
+      h('h2', {}, opening.name),
+      h('div', { class: 'meter', role: 'img', 'aria-label': `${s.known} known, ${s.learning} learning, ${s.fresh} new` },
+        ...(['known', 'learning', 'fresh'] as const).filter((k) => s[k]).map((k) => h('i', { class: k, style: `flex-grow:${s[k]}` }))),
+      h('p', { class: 'key' },
+        h('span', { class: 'known' }, `${s.known} known`), h('span', { class: 'learning' }, `${s.learning} learning`), h('span', {}, `${s.fresh} new`)),
+      h('p', { class: 'small' }, 'A move counts as known once you’ve remembered it over several days.'),
+      h('details', {},
+        h('summary', {}, 'Practice one line'),
+        h('div', { class: 'lines' },
+          ...opening.lines.map((l) => {
+            const p = standing([l], cards)
+            const state = p.fresh === 0 ? (p.known === p.total ? 'Known' : 'Learning') : p.fresh < p.total ? `${p.total - p.fresh} of ${p.total}` : 'New'
+            return h('button', { type: 'button', onclick: () => learn(l) },
+              h('span', {}, h('b', {}, l.name), h('small', {}, l.summary)), h('em', { class: p.fresh ? '' : 'done' }, state))
+          })),
+        h('div', { class: 'stack' }, button('Drill all six lines from memory', () => drill(opening.lines)))),
       h('h2', {}, 'Coming later'),
       h('ul', { class: 'later' }, ...ORDER.slice(1).map((o) => h('li', {}, h('b', {}, o.name), h('small', {}, o.side)))),
-      !storageWorks && h('p', { class: 'warning' }, 'This browser isn’t letting the app save, so your progress will be lost when you close it.'),
-    ),
+      button('Back up or restore progress', () => backupScreen(home), 'quiet wide'),
+      !storageWorks && h('p', { class: 'warning' }, 'This browser isn’t letting the app save, so your progress will be lost when you close it.')),
   )
 }

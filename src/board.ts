@@ -15,12 +15,11 @@ export class Board {
   readonly el = document.createElement('div')
   private api: Api
 
-  constructor(side: Side) {
+  constructor() {
     this.el.className = 'board'
     const inner = document.createElement('div')
     this.el.append(inner)
     this.api = Chessground(inner, {
-      orientation: side,
       animation: { enabled: !reducedMotion, duration: 220 },
       highlight: { lastMove: true, check: true },
       movable: { free: false, color: undefined, showDests: true },
@@ -49,6 +48,10 @@ export class Board {
     })
     this.api.selectSquare(null)
     this.arrows([])
+  }
+
+  face(side: Side) {
+    this.api.set({ orientation: side })
   }
 
   arrows(list: Arrow[]) {

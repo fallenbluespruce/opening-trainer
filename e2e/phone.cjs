@@ -1,10 +1,12 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
+// PART=lines or PART=session runs half of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
 const path = require('node:path')
 const root = path.join(__dirname, '..')
 const PORT = process.env.PORT || '4199'
+const PART = process.env.PART
 const shots = process.env.SHOTS
 const content = require('../src/content/italian.json')
 
@@ -12,10 +14,12 @@ const lines = {}
 for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from].slice(0, l.branch.afterPly) : []), ...l.moves.map((m) => m.san)]
 
 ;(async () => {
-  const server = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort'], { cwd: root })
+  const server = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort', '--bypass-lock'], { cwd: root })
   await new Promise((ready, fail) => {
     server.stdout.on('data', (d) => String(d).includes(PORT) && ready())
-    server.on('exit', () => fail(new Error(`The test server could not start. Is port ${PORT} already in use?`)))
+    let why = ''
+    server.stderr.on('data', (d) => (why += d))
+    server.on('exit', () => fail(new Error(`The test server could not start. ${why}`)))
   })
   process.on('SIGTERM', () => { server.kill(); process.exit(1) })
   const url = 'http://localhost:' + PORT + '/'
@@ -23,6 +27,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
   try {
     const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, colorScheme: process.env.SCHEME || 'light' })
     const page = await context.newPage()
+    page.setDefaultTimeout(8000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -44,8 +49,63 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     const click = (name) => page.getByRole('button', { name, exact: true }).click()
 
     await page.goto(url)
+    if (PART !== 'lines') await session()
+    if (PART !== 'session') await linesAndOffline()
+    assert.deepEqual(errors.filter((e) => !/ERR_INTERNET|Failed to load/.test(e)), [])
+    console.log('Phone test passed:', PART || 'all')
+
+    // Day 1: a session. Day 2: reviews are due. Then a backup is restored onto an empty phone.
+    async function session() {
     await shot('home')
-    await page.getByRole('button', { name: 'Learn: Main line' }).click()
+    await page.getByRole('button', { name: '10 min' }).click()
+    await click('Start')
+    await heading('Main line')
+    for (let i = 0; i < 7; i++) await click('Next')
+    await click('Now play it yourself')
+    const four = [['e2', 'e4', 'Claim'], ['g1', 'f3', 'Develop'], ['f1', 'c4', 'weakest'], ['c2', 'c3', 'small pawn']]
+    for (const [a, b, hint] of four) { await page.locator('.message p', { hasText: hint }).waitFor(); await tap(a, b) }
+    await page.locator('.message p', { hasText: 'Start the game' }).waitFor() // now from memory
+    await shot('memory')
+    await tap('e2', 'e4')
+    await page.locator('.message p', { hasText: '1… e5' }).waitFor()
+    await tap('d1', 'h5'); await click('Show the right move'); await tap('g1', 'f3')
+    await page.locator('.message p', { hasText: '2… Nc6' }).waitFor()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('heading', { name: 'What you learned' }).waitFor()
+    assert.match(await page.locator('.summary').innerText(), /What you missed[^]*2\. Nf3[^]*due next[^]*3 positions still to review today[^]*1 position tomorrow/)
+    await shot('session-summary')
+
+    await page.clock.setSystemTime(new Date(Date.now() + 86400000))
+    await page.reload()
+    await page.getByText('1-day streak. 4 positions to review.').waitFor()
+    assert.equal(await page.getByRole('button', { name: '10 min' }).getAttribute('aria-pressed'), 'true')
+    await shot('day-two')
+    await click('Start')
+    await heading('Your move')
+    await page.getByRole('button', { name: 'Close' }).click()
+
+    await page.getByRole('button', { name: 'Back up or restore' }).click()
+    await shot('backup')
+    const saved = await page.evaluate(() => localStorage.getItem('opening-trainer'))
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.getByText('33 new').waitFor()
+    await page.getByRole('button', { name: 'Back up or restore' }).click()
+    await page.evaluate(() => { navigator.canShare = undefined })
+    const [download] = await Promise.all([page.waitForEvent('download'), click('Save a backup file')])
+    assert.match(download.suggestedFilename(), /^opening-trainer-.*\.json$/)
+    await page.fill('#backup-text', 'not a backup'); await click('Restore from text')
+    await page.getByText('Nothing was changed').waitFor()
+    await page.setInputFiles('#backup-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(saved) })
+    await page.getByText('This backup has 4 positions').waitFor()
+    await click('Replace my progress'); await click('Back')
+    await page.getByText('4 learning').waitFor()
+    }
+
+    // Learn a line, go offline, then drill all six.
+    async function linesAndOffline() {
+    const openLine = async (name) => { await page.getByText('Practice one line').click(); await page.getByRole('button', { name }).click() }
+    await openLine('Main line')
     await click('Next'); await click('Next'); await click('Next')
     await heading('You play 2. Nf3')
     await shot('learn')
@@ -79,31 +139,30 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await heading('Try this one again')
     await tap('g1', 'f3')
     await heading('That’s it')
-    await click('Continue')
     await page.getByText('8 of 9 moves right').waitFor()
     await shot('summary')
     await click('Back to home')
-    await page.getByText('1 of 6 lines learned').first().waitFor()
+    await page.getByText('8 learning').waitFor()
 
     // Everything still works, with progress kept, when the phone is offline.
     await page.evaluate(() => navigator.serviceWorker.ready)
     await page.waitForFunction(async () => (await caches.keys()).length > 0)
     // From here on the opponent replies faster, to keep the test short.
-    await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, t, ...a) => wait(f, t === 550 ? 50 : t, ...a) })
+    await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, t, ...a) => wait(f, t === 550 || t === 1100 ? 50 : t, ...a) })
     await page.reload(); await context.setOffline(true); server.kill()
     await page.reload()
-    await page.getByText('1 of 6 lines learned').first().waitFor()
+    await page.getByText('8 learning').waitFor()
     await shot('home-after')
 
     // Drill all six lines, playing by reading the board from the app's own prompts ("Show me").
-    await click('Drill all six lines anyway')
+    await page.getByText('Practice one line').click(); await click('Drill all six lines from memory')
     let n = 0
     const replies = new Set(), known = new Map()
     for (;;) {
       const show = page.getByRole('button', { name: 'Show me', exact: true })
       const go = page.getByRole('button', { name: 'Continue', exact: true })
-      await show.or(go).or(page.getByText('What to remember')).first().waitFor()
-      if (await page.getByText('What to remember').count()) break
+      await show.or(go).or(page.getByText('What you missed')).first().waitFor()
+      if (await page.getByText('What you missed').count()) break
       if (await go.count()) {
         const t = await page.locator('.message h2').innerText()
         if (t.startsWith('Line complete')) replies.add(t)
@@ -126,9 +185,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
       if (n > 120) throw new Error('the drill never ends')
     }
     assert.equal(replies.size, 6, 'every line came up')
-    assert.deepEqual(errors.filter((e) => !/ERR_INTERNET|Failed to load/.test(e)), [])
-
-    console.log('Phone test passed.', n, 'moves drilled offline.')
+    }
   } finally {
     await browser.close(); server.kill()
   }

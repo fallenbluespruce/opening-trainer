@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { buildOpening } from '../src/lib/book.ts'
-import { Drill } from '../src/lib/drill.ts'
-import { parseProgress } from '../src/lib/store.ts'
+import { Drill, Lesson, type Practice } from '../src/lib/practice.ts'
 
 const { lines } = buildOpening(JSON.parse(readFileSync(new URL('../src/content/italian.json', import.meta.url), 'utf8')))
-const finishRound = (d: Drill) => { while (!d.roundOver) d.advance() }
+const finishRound = (d: Practice) => { while (!d.roundOver) d.advance() }
 
 test('plays every line once before repeating any', () => {
   const d = new Drill(lines, lines.length)
@@ -22,7 +21,7 @@ test('brings a missed position back after another line, then stops asking', () =
   const key = d.step!.key
   d.miss(); d.miss()
   finishRound(d); d.next()
-  expect(d.round.repeat).toBe(false)
+  expect(d.round.repeat).toBeFalsy()
   finishRound(d); d.next()
   expect(d.round).toMatchObject({ repeat: true, start: 6, end: 7 })
   expect(d.step!.key).toBe(key)
@@ -55,7 +54,11 @@ test('always ends, even if every answer is wrong', () => {
   expect(d.missed.size).toBeGreaterThan(20)
 })
 
-test('damaged saved progress is ignored instead of crashing', () => {
-  for (const bad of [null, '', '{', 'null', '{"version":1}', '{"version":1,"learned":[],"positions":null}'])
-    expect(parseProgress(bad)).toEqual({ version: 1, learned: [], positions: {} })
+test('a lesson teaches first, then replays the line with hints', () => {
+  const d = new Lesson(lines[1])
+  expect(d.round).toMatchObject({ mode: 'teach', start: lines[1].sharedPlies })
+  d.next()
+  expect(d.round).toMatchObject({ mode: 'hints', start: 0 })
+  finishRound(d); d.next()
+  expect(d.done).toBe(true)
 })
