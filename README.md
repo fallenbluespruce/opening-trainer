@@ -21,6 +21,12 @@ Every position has its own card (`src/lib/schedule.ts`). Right answers move the 
 1, 3, 7, 16, 35 and then 80 days. A miss comes back in the same session and again the next day.
 `src/lib/session.ts` builds a timed session: due reviews, then a few new moves, then practice.
 
+## Chess.com import
+
+`src/lib/chesscom.ts` reads public games, `deviations.ts` finds who left a line first, and `level.ts`
+turns ratings into a training level. Games the player abandoned are skipped; losses on time count.
+Imported games are stored on the device, separately from progress, so a failed import can't harm it.
+
 ## Adding chess content
 
 Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for

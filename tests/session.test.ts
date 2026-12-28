@@ -131,3 +131,21 @@ test('knowing the core lines unlocks the next opening, and a newly opened one is
   const { log } = run(cards, 10, start + day * DAY, undefined, undefined, [italian, caro])
   expect(log.find((r) => r.mode === 'teach')).toMatchObject({ opening: 'caro-kann', line: 'main', start: 0 })
 })
+
+test('positions that went wrong in real games come first, even when not due', () => {
+  const cards: Cards = Object.fromEntries(positions(lines).map((id) => [id, { ...introduce(0), box: 4, due: start + 9 * DAY }]))
+  const overdue = lines[0].steps[2].card
+  cards[overdue].due = 0
+  const target = lines[3].steps.filter((s) => s.mine).at(-1)!.card
+  const s = new Session({ openings: [italian], cards: () => cards, minutes: 5, now: () => start, focus: () => ({ [target]: 2 }) })
+  expect(s.round.line.steps[s.round.end - 1].card).toBe(target)
+})
+
+test('a line with trouble in real games is taught sooner, and higher levels wait', () => {
+  const cards: Cards = Object.fromEntries(positions(lines.filter((l) => l.core)).map((id) => [id, { ...introduce(0), box: 4, due: start + 9 * DAY }]))
+  const session = (o: object) => new Session({ openings: [italian], cards: () => cards, minutes: 5, now: () => start, rng: () => 0, ...o })
+  const taught = (s: Session) => { for (let i = 0; i < 20; i++) { if (s.round.mode === 'teach') return s.round.line.id; while (!s.roundOver) s.advance(); s.next() } }
+  expect(taught(session({}))).toBe('early-h6')
+  expect(taught(session({ focus: () => ({ [lines[5].steps.at(-1)!.card]: 1 }) }))).toBe('nd4-trick')
+  expect(taught(session({ level: 500 }))).toBeUndefined()
+})

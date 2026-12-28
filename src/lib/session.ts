@@ -9,6 +9,8 @@ export const CHUNK = 4
 export const NEW_LIMIT: Record<number, number> = { 5: 4, 10: 8, 20: 12 }
 /** Not-yet-seen Punish positions and Why questions per session. */
 export const EXTRAS: Record<number, { punish: number; why: number }> = { 5: { punish: 1, why: 2 }, 10: { punish: 3, why: 4 }, 20: { punish: 5, why: 6 } }
+/** Extra rounds per session for positions that went wrong in real games. */
+const FOCUS_LIMIT = 4
 /** A pause longer than this doesn't use up session time. */
 const LONGEST_PAUSE = 30_000
 /** Don't start teaching with less time than this left. */
@@ -19,6 +21,12 @@ interface Options {
   openings: Opening[]
   cards: () => Cards
   minutes: number
+  /** Lines and Punish positions above this level aren't introduced yet. */
+  level?: number
+  /** Positions that went wrong in real games: they come first. */
+  focus?: () => Record<string, number>
+  /** How often each line came up in real games: "<opening>/<line>". */
+  played?: Record<string, number>
   rng?: Rng
   now?: () => number
 }
@@ -39,6 +47,7 @@ export class Session extends Practice {
   private punish: Line[]
   private questions: Round[]
   private left: { punish: number; why: number }
+  private focusLeft = FOCUS_LIMIT
   private lastWasExtra = false
   private taughtBy = new Map<string, number>()
 
@@ -48,7 +57,8 @@ export class Session extends Practice {
     this.now = o.now ?? Date.now
     this.limit = NEW_LIMIT[o.minutes] ?? o.minutes
     this.left = { ...(EXTRAS[o.minutes] ?? EXTRAS[10]) }
-    this.lines = o.openings.flatMap((x) => x.lines)
+    // Lines that come up in real games are practiced more.
+    this.lines = o.openings.flatMap((x) => x.lines.map((l) => ({ ...l, weight: l.weight + 10 * (o.played?.[`${l.opening}/${l.id}`] ?? 0) })))
     this.punish = o.openings.flatMap((x) => x.punish)
     this.questions = whyRounds(this.lines)
     this.lastTouch = this.now()
@@ -83,23 +93,30 @@ export class Session extends Practice {
 
   private card = (line: Line, ply: number) => this.o.cards()[line.steps[ply].card]
 
-  /** The most overdue position, together with any other due positions close by in the same line. */
+  private focusOn = (card: string) => this.o.focus?.()[card] ?? 0
+  private allowed = (x: Line) => x.level <= (this.o.level ?? Infinity)
+
+  /** The most urgent position (gone wrong in real games, then most overdue), together with any other due positions close by in the same line. */
   private review(): Round | undefined {
     const now = this.now()
     const due = (line: Line, ply: number) => {
       const s = line.steps[ply]
-      return !!s?.mine && !this.asked.has(s.card) && isDue(this.card(line, ply), now)
+      const card = s?.mine && !this.asked.has(s.card) && this.card(line, ply)
+      return !!card && (isDue(card, now) || (this.focusLeft > 0 && this.focusOn(s.card) > 0))
     }
     let first = Infinity
     let places: { line: Line; ply: number }[] = []
     for (const line of [...this.lines, ...this.punish])
       for (const ply of this.punish.includes(line) ? [line.steps.length - 1] : line.steps.keys()) {
         if (!due(line, ply)) continue
-        const at = this.card(line, ply)!.due
+        const focus = this.focusOn(line.steps[ply].card)
+        // Any focus position goes before any other: subtract more than a timestamp can be.
+        const at = this.card(line, ply)!.due - focus * 1e14
         if (at < first) [first, places] = [at, []]
         if (at === first) places.push({ line, ply })
       }
     if (!places.length) return undefined
+    if (first < 0) this.focusLeft--
     const line = pickLeastPlayed([...new Set(places.map((p) => p.line))], this.counts, this.rng)
     if (this.punish.includes(line)) return punishRound(line)
     let from = places.find((p) => p.line === line)!.ply
@@ -121,7 +138,8 @@ export class Session extends Practice {
     // Core lines first. With several openings open, take turns, starting with the newest.
     const open = this.o.openings
       .map((o, order) => {
-        const lines = o.lines.filter((l) => freshIn(l).length)
+        const trouble = (l: Line) => freshIn(l).reduce((sum, i) => sum + this.focusOn(l.steps[i].card), 0)
+        const lines = this.lines.filter((l) => l.opening === o.id && this.allowed(l) && freshIn(l).length).sort((a, b) => trouble(b) - trouble(a))
         return { order, line: lines.find((l) => l.core) ?? lines[0], taught: this.taughtBy.get(o.id) ?? 0 }
       })
       .filter((x) => x.line)
@@ -158,7 +176,7 @@ export class Session extends Practice {
     const taught = new Set(this.lines.flatMap((l) => l.steps.filter((s) => s.mine).map((s) => s.card)))
     const line = this.punish.find((p) => {
       const before = p.steps.slice(0, -1).filter((s) => s.mine && taught.has(s.card))
-      return !cards[p.steps[p.steps.length - 1].card] && before.length > 0 && before.every((s) => cards[s.card])
+      return this.allowed(p) && !cards[p.steps[p.steps.length - 1].card] && before.length > 0 && before.every((s) => cards[s.card])
     })
     if (!line) return undefined
     this.left.punish--

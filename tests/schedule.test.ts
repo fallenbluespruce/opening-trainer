@@ -58,7 +58,7 @@ test('streak counts consecutive days and survives until the end of today', () =>
 })
 
 test('backups: round trip, stage 1 data, and damaged files', () => {
-  const p = { version: 2 as const, cards: { 'white|x': answer(undefined, 'right', noon) }, days: ['2026-12-28'], minutes: 10, unlocked: ['slav'] }
+  const p = { version: 2 as const, cards: { 'white|x': answer(undefined, 'right', noon) }, days: ['2026-12-28'], minutes: 10, unlocked: ['slav'], level: 800, levelByHand: true, focus: { 'white|x': 2 } }
   expect(readProgress(JSON.stringify(p))).toEqual(p)
   const old = readProgress(JSON.stringify({ version: 1, learned: ['italian/main'], positions: { 'white|x': { right: 3, wrong: 1, last: 5 } } }))
   expect(old?.cards['white|x']).toEqual({ box: 1, due: 0, right: 3, wrong: 1, last: 5 })

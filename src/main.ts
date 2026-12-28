@@ -3,7 +3,7 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import './style.css'
 import { registerSW } from 'virtual:pwa-register'
-import { home } from './screens/home.ts'
+import { checkForGames, home } from './screens/home.ts'
 
 try {
   registerSW({ immediate: true })
@@ -13,3 +13,4 @@ try {
 // Ask the phone not to clear saved progress when it is short of space.
 navigator.storage?.persist?.().catch(() => {})
 home()
+checkForGames()

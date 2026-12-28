@@ -1,16 +1,19 @@
 import { ORDER, openings } from '../content/index.ts'
 import type { Line, Opening } from '../lib/book.ts'
 import { Drill, Lesson, punishRound, Quiz, whyRounds } from '../lib/practice.ts'
+import { library, refreshQuietly } from '../lib/games.ts'
+import { report } from '../lib/deviations.ts'
 import { streak } from '../lib/schedule.ts'
 import { Session } from '../lib/session.ts'
 import { coreKnown, punished, standing, upcoming } from '../lib/stats.ts'
 import { progress, setMinutes, storageWorks, unlock } from '../lib/store.ts'
 import { button, h, mount } from '../ui.ts'
 import { backupScreen } from './backup.ts'
+import { gamesScreen } from './games.ts'
 import { play } from './play.ts'
 
 /** The first opening is always open. Each next one opens when the one before is known, or by hand. */
-function openOpenings(): Opening[] {
+export function openOpenings(): Opening[] {
   for (const [i, { id }] of ORDER.entries())
     if (i > 0 && !progress.unlocked.includes(id) && isOpen(i - 1) && coreKnown(openings[ORDER[i - 1].id], progress.cards)) unlock(id)
   return ORDER.filter((_, i) => isOpen(i)).map((o) => openings[o.id])
@@ -18,18 +21,29 @@ function openOpenings(): Opening[] {
 const isOpen = (i: number) => i === 0 || progress.unlocked.includes(ORDER[i].id)
 
 function start() {
-  const { minutes } = progress
-  play({ title: `${minutes}-minute session`, practice: new Session({ openings: openOpenings(), cards: () => progress.cards, minutes }), onExit: home, again: start })
+  const { minutes, level } = progress
+  const openings = openOpenings()
+  const played = report(library.games, openings).lines
+  play({
+    title: `${minutes}-minute session`,
+    practice: new Session({ openings, cards: () => progress.cards, minutes, level, focus: () => progress.focus, played }),
+    onExit: home,
+    again: start,
+  })
 }
 
 const learn = (line: Line) => play({ title: line.name, practice: new Lesson(line), onExit: home, again: () => learn(line) })
-const drill = (o: Opening) => play({ title: `Drill: ${o.name}`, practice: new Drill(o.lines, o.lines.length), onExit: home, again: () => drill(o) })
+/** Lines at the player's level, plus any higher ones already started. */
+const suited = (lines: Line[]) =>
+  lines.filter((l) => l.level <= progress.level || l.steps.slice(l.sharedPlies).some((s) => s.mine && progress.cards[s.card]))
+
+const drill = (o: Opening) => play({ title: `Drill: ${o.name}`, practice: new Drill(suited(o.lines), suited(o.lines).length), onExit: home, again: () => drill(o) })
 const punish = (o: Opening) => play({ title: 'Punish the mistake', practice: new Quiz(o.punish.map(punishRound)), onExit: home, again: () => punish(o) })
 const why = (o: Opening) => play({ title: 'Why this move?', practice: new Quiz(whyRounds(o.lines)), onExit: home, again: () => why(o) })
 
 function openingSection(o: Opening) {
   const { cards } = progress
-  const s = standing(o.lines, cards)
+  const s = standing(suited(o.lines), cards)
   return h('section', { class: 'opening', id: o.id },
     h('h2', {}, o.name),
     h('p', { class: 'small' }, `You play ${o.side === 'white' ? 'White' : 'Black'}. ${o.tagline}.`),
@@ -47,7 +61,7 @@ function openingSection(o: Opening) {
       h('div', { class: 'lines' },
         ...o.lines.map((l) => {
           const p = standing([l], cards)
-          const state = p.fresh === 0 ? (p.known === p.total ? 'Known' : 'Learning') : p.fresh < p.total ? `${p.total - p.fresh} of ${p.total}` : 'New'
+          const state = p.fresh === 0 ? (p.known === p.total ? 'Known' : 'Learning') : l.level > progress.level && p.fresh === p.total ? `From ${l.level}` : p.fresh < p.total ? `${p.total - p.fresh} of ${p.total}` : 'New'
           return h('button', { type: 'button', onclick: () => learn(l) },
             h('span', {}, h('b', {}, l.name), h('small', {}, l.summary)), h('em', { class: p.fresh ? '' : 'done' }, state))
         }))))
@@ -67,7 +81,7 @@ export function home() {
   const now = Date.now()
   const open = openOpenings()
   const due = upcoming(open, progress.cards, now).now
-  const fresh = open.some((o) => standing(o.lines, progress.cards).fresh > 0)
+  const fresh = open.some((o) => standing(suited(o.lines), progress.cards).fresh > 0)
   const days = streak(progress.days, now)
   const today = due ? `${due} ${due === 1 ? 'position' : 'positions'} to review.` : fresh ? 'New moves are ready.' : 'All caught up. Extra practice is always fine.'
   const locked = ORDER.map((o, i) => ({ o, i })).filter(({ i }) => !isOpen(i))
@@ -84,7 +98,17 @@ export function home() {
       h('p', { class: 'small note' }, 'A move counts as known once you’ve remembered it over several days.'),
       locked.length > 0 && h('h2', {}, 'Locked for now'),
       locked.length > 0 && h('ul', { class: 'locked' }, ...locked.map(({ o, i }) => lockedRow(o, ORDER[i - 1].name))),
+      h('h2', {}, 'Your Chess.com games'),
+      h('p', { class: 'small' }, library.username ? `${library.games.length} games imported. Training level: ${progress.level}.` : 'See where your real games leave the lines you’re learning, and practice those spots first.'),
+      button(library.username ? 'See what your games show' : 'Import my games', () => gamesScreen(home), 'wide games'),
       button('Back up or restore progress', () => backupScreen(home), 'quiet wide'),
       !storageWorks && h('p', { class: 'warning' }, 'This browser isn’t letting the app save, so your progress will be lost when you close it.')),
   )
+}
+
+/** Quietly look for new games when the app opens, and show the result if the home screen is still up. */
+export function checkForGames() {
+  refreshQuietly(openOpenings()).then((r) => {
+    if (r?.added && document.querySelector('.start')) home()
+  })
 }

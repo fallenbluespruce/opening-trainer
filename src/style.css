@@ -157,3 +157,10 @@ cg-board square.check { background: radial-gradient(circle, #ff2d2d 0%, #e70000a
 .quiz .message { flex: none; }
 .quiz .actions { flex: 1; flex-direction: column; justify-content: flex-end; gap: 8px; }
 .quiz .actions button { flex: none; min-height: 58px; padding: 6px 14px; font-size: 16px; line-height: 1.25; }
+
+/* Your games */
+input[type='text'] { width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); font: inherit; }
+label { font-weight: 650; }
+.summary section button { margin-top: 10px; min-height: 44px; font-size: 15px; }
+.levels { grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
+.status:empty { display: none; }

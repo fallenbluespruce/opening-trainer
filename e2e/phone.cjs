@@ -1,5 +1,5 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
-// PART=lines, session or quiz runs one part of it.
+// PART=lines, session, quiz or games runs one part of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
@@ -50,6 +50,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
 
     await page.goto(url)
     if (!PART || PART === 'quiz') { await quizzes(); await page.evaluate(() => localStorage.clear()); await page.reload() }
+    if (!PART || PART === 'games') { await games(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'session') await session()
     if (!PART || PART === 'lines') await linesAndOffline()
     assert.deepEqual(errors.filter((e) => !/ERR_INTERNET|Failed to load/.test(e)), [])
@@ -162,6 +163,55 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.getByRole('button', { name: 'Close' }).click()
     await page.getByText('Why question.').first().waitFor()
     await page.getByRole('button', { name: 'Back to home' }).click()
+    }
+
+    // Import from a pretend Chess.com: a failure first, then real-looking games.
+    async function games() {
+    const api = 'https://api.chess.com/pub/player/sampleplayer/games'
+    const { Chess } = await import('chess.js')
+    const one = (n, moves, me = 'resigned', rating = 640) => {
+      const c = new Chess(); moves.split(' ').forEach((m) => c.move(m))
+      return { url: 'https://www.chess.com/game/live/' + n, end_time: 1790000000 + n * 86400, rated: true, rules: 'chess', time_class: 'rapid', pgn: c.pgn() + '\n', white: { username: 'SamplePlayer', rating, result: me }, black: { username: 'Rival' + n, rating: 650, result: 'win' } }
+    }
+    let up = false
+    let list = [one(1, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5'), one(2, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 h6', 'timeout'), one(3, 'e4 c5 Nf3 d6'), one(4, 'e4 c5 d4 cxd4'), one(5, 'e4 e5 Nf3 Nc6 Bc4 h6 Nxe5 Nxe5'), one(6, 'e4 e5 Nf3', 'abandoned')]
+    await context.route('https://api.chess.com/**', (route) => {
+      if (!up) return route.abort()
+      const url = route.request().url()
+      return route.fulfill({ json: url.endsWith('/archives') ? { archives: [api + '/2026/12'] } : { games: list }, headers: { 'access-control-allow-origin': '*' } })
+    })
+    await click('Import my games')
+    await shot('import')
+    await page.fill('#username', 'SamplePlayer'); await page.getByRole('button', { name: 'Import my games' }).click()
+    await page.getByText('Couldn’t reach Chess.com').waitFor()
+    await page.getByText('Everything else in the app still works').waitFor()
+    errors.length = 0 // the browser reports the failed request, as it should
+    up = true
+    await page.getByRole('button', { name: 'Import my games' }).click()
+    await page.getByText('5 new games imported.').waitFor() // not the abandoned one, but the timeout counts
+    await page.getByText('4. Ng5 instead of d3', { exact: true }).waitFor()
+    await page.getByText('Italian Game, twice').first().waitFor()
+    await page.getByText('4. Nxe5 instead of d4', { exact: true }).waitFor()
+    await shot('games')
+    await page.evaluate(() => scrollTo(0, 900)); await shot('games2')
+    await page.evaluate(() => scrollTo(0, 1800)); await shot('games3')
+    await click('Show the position'); await heading('Your opponents play 1… c5'); await page.waitForTimeout(250); await shot('gap')
+    await click('Back')
+    await page.getByRole('button', { name: 'Practice this' }).first().click()
+    await page.locator('.message p', { hasText: '3… Nf6' }).waitFor()
+    await tap('d2', 'd3')
+    await page.getByText('1 of 1 moves right').waitFor(); await click('Back to home')
+
+    list = Array.from({ length: 10 }, (_, i) => one(20 + i, 'e4 e5 Nf3', 'win', 830))
+    await click('Check for new games')
+    await page.getByText('10 new games imported. Your training level went up to 800').waitFor()
+    await page.getByRole('button', { name: '1000', exact: true }).click()
+    await page.getByText('You set the level to 1000 yourself').waitFor()
+    await click('Follow my rating again')
+    await page.getByText('Level 800, based on your rapid rating (now 830)').waitFor()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByText('15 games imported. Training level: 800.').waitFor()
+    await shot('home-games')
     }
 
     // Learn a line, go offline, then drill all six.

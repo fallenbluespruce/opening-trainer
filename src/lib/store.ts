@@ -13,9 +13,17 @@ export interface Progress {
   minutes: number
   /** Openings that are open for practice, besides the first. */
   unlocked: string[]
+  /** Training level, following the Chess.com rating: 600, 800, 1000... */
+  level: number
+  /** The player chose the level, so ratings don't change it. */
+  levelByHand: boolean
+  /** Positions that went wrong in real games, and how many extra rounds they still get. */
+  focus: Record<string, number>
 }
 
-const empty = (): Progress => ({ version: 2, cards: {}, days: [], minutes: 5, unlocked: [] })
+const FOCUS_MAX = 3
+
+const empty = (): Progress => ({ version: 2, cards: {}, days: [], minutes: 5, unlocked: [], level: 600, levelByHand: false, focus: {} })
 const isNumber = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
 const isCard = (c: Card) => !!c && Number.isInteger(c.box) && c.box >= 0 && c.box <= 6 && [c.due, c.right, c.wrong, c.last].every(isNumber)
 
@@ -51,6 +59,9 @@ export function readProgress(text: string): Progress | undefined {
     cards: splitFirstMove(p.cards),
     days: p.days,
     minutes: [5, 10, 20].includes(p.minutes) ? p.minutes : 5,
+    level: Number.isInteger(p.level) && p.level >= 600 && p.level <= 2000 ? p.level : 600,
+    levelByHand: p.levelByHand === true,
+    focus: isMap(p.focus) ? Object.fromEntries(Object.entries<any>(p.focus).filter(([, n]) => Number.isInteger(n) && n > 0 && n <= FOCUS_MAX)) : {},
     unlocked: Array.isArray(p.unlocked) ? p.unlocked.filter((x: unknown) => typeof x === 'string') : [],
   }
 }
@@ -74,6 +85,7 @@ function save() {
 
 export function record(id: string, grade: Grade, now = Date.now()) {
   progress.cards[id] = answer(progress.cards[id], grade, now)
+  if (grade === 'right' && progress.focus[id] && --progress.focus[id] <= 0) delete progress.focus[id]
   save()
 }
 
@@ -90,6 +102,18 @@ export function practicedToday(now = Date.now()) {
 
 export function setMinutes(minutes: number) {
   progress.minutes = minutes
+  save()
+}
+
+export function setLevel(level: number, byHand = progress.levelByHand) {
+  progress.level = level
+  progress.levelByHand = byHand
+  save()
+}
+
+/** Give these positions extra practice. */
+export function focusOn(list: { card: string; count: number }[]) {
+  for (const { card, count } of list) progress.focus[card] = Math.min(FOCUS_MAX, (progress.focus[card] ?? 0) + count)
   save()
 }
 
