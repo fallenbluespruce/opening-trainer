@@ -1,0 +1,27 @@
+# Opening Trainer
+
+A phone-first web app for learning chess openings through short, repeated exercises.
+Everything runs in the browser. Progress stays on your device.
+
+See [PLAN.md](PLAN.md) for the build stages.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Run the app locally |
+| `npm test` | Automated tests |
+| `npm run check-content` | Check all chess content: legal moves, then Stockfish. Only re-checks what changed |
+| `npm run test:phone` | Play through the built app in an emulated phone (needs Playwright) |
+| `npm run build` | Build the finished site into `dist` |
+
+## Adding chess content
+
+Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for
+each of your moves, and ends with a `plan`. Use `branch` to share its first moves with another line.
+Then run `npm run check-content`. It refuses illegal moves and any recommendation Stockfish rates
+more than half a pawn worse than the best move, and it saves the scores the app uses to explain mistakes.
+
+## License
+
+GPL-3.0-or-later, because the board (chessground) and Stockfish use it.
