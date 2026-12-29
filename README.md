@@ -33,6 +33,13 @@ Imported games are stored on the device, separately from progress, so a failed i
 worker, and `reviews.ts` remembers finished analyses. Winning chances and accuracy use Lichess's
 published formulas; the label limits follow Chess.com's published ones.
 
+## The practice bot
+
+`src/lib/bot.ts` lets Stockfish score every move, then picks one the way a player of the chosen level
+might. `node scripts/calibrate-bot.ts <username>` compares it with that player's real opponents.
+At level 600 (36 games, opponents rated 583 on average) people lost 8.0% winning chance per move and
+the bot 7.6%. Higher levels are an estimate and haven't been compared with real games.
+
 ## Adding chess content
 
 Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for

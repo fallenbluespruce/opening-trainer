@@ -8,7 +8,9 @@ import { Session } from '../lib/session.ts'
 import { coreKnown, punished, standing, upcoming } from '../lib/stats.ts'
 import { progress, setMinutes, storageWorks, unlock } from '../lib/store.ts'
 import { button, h, mount } from '../ui.ts'
+import { savedGame, taughtTo } from '../lib/botgame.ts'
 import { backupScreen } from './backup.ts'
+import { botGame, playOut } from './bot.ts'
 import { gamesScreen, reviewLast } from './games.ts'
 import { play } from './play.ts'
 
@@ -41,6 +43,14 @@ const drill = (o: Opening) => play({ title: `Drill: ${o.name}`, practice: new Dr
 const punish = (o: Opening) => play({ title: 'Punish the mistake', practice: new Quiz(o.punish.map(punishRound)), onExit: home, again: () => punish(o) })
 const why = (o: Opening) => play({ title: 'Why this move?', practice: new Quiz(whyRounds(o.lines)), onExit: home, again: () => why(o) })
 
+/** From the end of a line the learner has started, or any line if there is none. */
+function playOpening(o: Opening) {
+  const lines = suited(o.lines)
+  const started = lines.filter((l) => taughtTo(l, progress.cards) > l.sharedPlies)
+  const line = (started.length ? started : lines)[Math.floor(Math.random() * (started.length || lines.length))]
+  playOut(line, home)
+}
+
 function openingSection(o: Opening) {
   const { cards } = progress
   const s = standing(suited(o.lines), cards)
@@ -57,7 +67,8 @@ function openingSection(o: Opening) {
       h('div', { class: 'stack' },
         button('Drill all lines from memory', () => drill(o)),
         button('Punish mistakes', () => punish(o)),
-        button('Why questions', () => why(o))),
+        button('Why questions', () => why(o)),
+        button('Play it out against a bot', () => playOpening(o))),
       h('div', { class: 'lines' },
         ...o.lines.map((l) => {
           const p = standing([l], cards)
@@ -79,6 +90,7 @@ function lockedRow({ id, name, side }: (typeof ORDER)[number], after: string) {
 
 export function home() {
   const now = Date.now()
+  const saved = savedGame()
   const open = openOpenings()
   const due = upcoming(open, progress.cards, now).now
   const fresh = open.some((o) => standing(suited(o.lines), progress.cards).fresh > 0)
@@ -94,6 +106,7 @@ export function home() {
         ...[5, 10, 20].map((m) =>
           h('button', { type: 'button', 'aria-pressed': String(m === progress.minutes), onclick: () => (setMinutes(m), home()) }, `${m} min`))),
       button('Start', start, 'primary start'),
+      saved && button('Continue your game against the bot', () => botGame(saved, home), 'wide continue'),
       ...open.map(openingSection),
       h('p', { class: 'small note' }, 'A move counts as known once you’ve remembered it over several days.'),
       locked.length > 0 && h('h2', {}, 'Locked for now'),

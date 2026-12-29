@@ -68,7 +68,7 @@ function overview(c: Ctx) {
   const rows = (Object.keys(LABELS) as Label[]).filter((l) => r.counts.white[l] + r.counts.black[l])
 
   mount(h('main', { class: 'home review' },
-    h('h1', {}, game.outcome === 'win' ? 'You won' : game.outcome === 'loss' ? 'You lost' : 'A draw'),
+    h('h1', {}, game.outcome === 'win' ? 'You won' : game.outcome === 'loss' ? 'You lost' : game.outcome === 'draw' ? 'A draw' : 'Your practice game'),
     h('p', { class: 'lead' }, `As ${game.side === 'white' ? 'White' : 'Black'} against ${game.opponent.name}${Number.isFinite(game.opponent.rating) ? ` (${game.opponent.rating})` : ''}.`),
     c.note && h('p', { class: 'small' }, c.note),
     h('div', { class: 'accuracy' },

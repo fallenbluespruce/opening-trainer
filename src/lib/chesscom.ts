@@ -16,7 +16,7 @@ export interface Game {
   opponent: { name: string; rating: number }
   /** The player's own result code, e.g. win, resigned or timeout. */
   result: string
-  outcome: 'win' | 'loss' | 'draw'
+  outcome: 'win' | 'loss' | 'draw' | 'unfinished'
   moves: string[]
 }
 

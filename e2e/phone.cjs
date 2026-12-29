@@ -1,5 +1,5 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
-// PART=lines, drill, session, quiz, games or review runs one part of it.
+// PART=lines, drill, session, quiz, games, review or bot runs one part of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
@@ -52,6 +52,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     if (!PART || PART === 'quiz') { await quizzes(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'games') { await games(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'review') { await reviews(); await page.evaluate(() => localStorage.clear()); await page.reload() }
+    if (!PART || PART === 'bot') { await bot(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'session') await session()
     if (!PART || PART === 'lines') await linesAndOffline()
     if (!PART || PART === 'drill') await drill()
@@ -165,6 +166,56 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.getByRole('button', { name: 'Close' }).click()
     await page.getByText('Why question.').first().waitFor()
     await page.getByRole('button', { name: 'Back to home' }).click()
+    }
+
+    // Learn a line, then play it out against the bot: offline, interrupted, continued, taken back and reviewed.
+    async function bot() {
+    const { Chess } = await import('chess.js')
+    await page.evaluate(() => navigator.serviceWorker.ready); await page.reload()
+    await page.waitForFunction(() => navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    await page.getByText('Choose what to practice').first().click(); await click('Play it out against a bot')
+    await heading('Now play it out'); await shot('bot-start')
+    await click('Play')
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('opening-trainer-bot') || 'null'))
+    // Read the position from the board and play the first safe-looking legal move.
+    const fenOf = async () => page.evaluate(() => {
+      const b = document.querySelector('cg-board'), w = b.getBoundingClientRect().width / 8, g = Array.from({ length: 8 }, () => Array(8).fill(''))
+      const L = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' }
+      for (const p of b.querySelectorAll('piece:not(.ghost):not(.fading)')) {
+        const r = p.getBoundingClientRect(), q = b.getBoundingClientRect(), [color, kind] = p.className.split(' ')
+        const c = color === 'white' ? L[kind].toUpperCase() : L[kind]
+        g[Math.round((r.y - q.y) / w)][Math.round((r.x - q.x) / w)] = c
+      }
+      return g.map((r) => r.map((c) => c || '1').join('').replace(/1+/g, (x) => x.length)).join('/') + ' w - - 0 1'
+    })
+    const move = async () => {
+      await heading('Your move'); await page.waitForTimeout(300)
+      const m = new Chess(await fenOf()).moves({ verbose: true }).find((m) => !m.captured && m.piece === 'p') || new Chess(await fenOf()).moves({ verbose: true })[0]
+      await tap(m.from, m.to)
+      await page.getByText('The bot is thinking').waitFor()
+    }
+    await heading('Your move')
+    assert.ok(await page.getByRole('button', { name: 'Take back' }).isDisabled(), 'nothing to take back yet')
+    await move(); await move(); await heading('Your move'); await page.waitForTimeout(300); await shot('bot')
+    const before = (await saved()).moves.length
+    await click('Take back'); await heading('Your move')
+    assert.equal((await saved())?.moves.length ?? before - 2, before - 2, 'a move and its reply were taken back')
+    await move(); await heading('Your move')
+    const kept = (await saved()).moves
+    await click('Close')
+    await page.reload(); await page.waitForTimeout(200); await shot('bot-home')
+    await click('Continue your game against the bot'); await heading('Your move')
+    assert.deepEqual((await saved()).moves, kept, 'the interrupted game is intact')
+    await click('End game'); await heading('End the game here?'); await click('Keep playing'); await heading('Your move')
+    await click('End game'); await click('End it'); await heading('Game ended'); await shot('bot-end')
+    await click('Review the game')
+    await page.getByText('Your practice game').waitFor({ timeout: 40000 })
+    await page.getByText('Against').or(page.getByText('against the practice bot')).first().waitFor()
+    await click('Back')
+    await page.getByText('Opening Trainer').waitFor()
+    assert.equal(await page.getByText('Continue your game').count(), 0, 'an ended game is not offered again')
+    await context.setOffline(false)
     }
 
     // Paste a lost game, review it with the real engine, and fix a mistake, all offline.
@@ -299,6 +350,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await tap('g1', 'f3')
     await heading('That’s it')
     await page.getByText('8 of 9 moves right').waitFor()
+    await page.getByRole('button', { name: 'Play it out', exact: true }).waitFor()
     await shot('summary')
     await click('Back to home')
     await page.getByText('8 learning').waitFor()

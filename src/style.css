@@ -113,7 +113,7 @@ textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-rad
 .board > div { width: 100%; height: 100%; }
 .message { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; }
 .message h2 { font-size: 21px; line-height: 1.2; margin-bottom: 6px; }
-.message p + p { margin-top: 8px; }
+.message p + p, .message p + ul { margin-top: 8px; }
 .message ul { padding-inline-start: 20px; }
 .message li + li { margin-top: 4px; }
 .message.good h2 { color: var(--good); }
@@ -192,3 +192,8 @@ label { font-weight: 650; }
 .chart .error { fill: var(--bad); }
 .chart .here { fill: var(--blue); }
 .walk .board { width: min(100%, max(220px, 100dvh - 345px)); }
+
+/* Play it out */
+.plan { margin-top: 8px; }
+.plan summary { padding: 6px 0; }
+.wide.continue { margin-top: 10px; }

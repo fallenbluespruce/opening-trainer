@@ -4,6 +4,8 @@ import type { Practice } from '../lib/practice.ts'
 import { streak } from '../lib/schedule.ts'
 import { upcoming } from '../lib/stats.ts'
 import { progress } from '../lib/store.ts'
+import { lineToPlay } from '../lib/botgame.ts'
+import { playOut } from './bot.ts'
 import { button, h, mount } from '../ui.ts'
 
 export interface Results {
@@ -36,6 +38,9 @@ export function summary({ practice, results, onExit, again }: Options) {
     !next.now && !next.week && next.nextInDays !== undefined && `Nothing this week. The next review is in ${plural(next.nextInDays, 'day')}.`,
   ].filter((x): x is string => !!x)
 
+  // An optional extra: carry on from the end of a line against the bot.
+  const line = lineToPlay(Object.values(openings).flatMap((o) => o.lines), progress.cards, practice)
+
   mount(
     h('main', { class: 'home summary' },
       h('h1', {}, missed.length ? 'Session done' : 'No mistakes!'),
@@ -50,6 +55,9 @@ export function summary({ practice, results, onExit, again }: Options) {
           h('p', {}, m.step.why!))),
       h('h2', {}, 'What’s due next'),
       h('ul', { class: 'later' }, ...due.map((d) => h('li', {}, d))),
-      h('div', { class: 'stack' }, button('Back to home', onExit, 'primary'), button('Keep practicing', again))),
+      h('div', { class: 'stack' }, button('Back to home', onExit, 'primary'), button('Keep practicing', again)),
+      line && h('h2', {}, 'Want to play it out?'),
+      line && h('p', {}, `Carry on from the end of ${line.name} against a bot near your level. No clock, and you can stop anytime.`),
+      line && button('Play it out', () => playOut(line, onExit), 'wide')),
   )
 }
