@@ -325,18 +325,18 @@
           "why": "Black develops."
         },
         {
-          "san": "Nf3",
-          "hint": "Develop as usual.",
-          "why": "Your knight takes its normal square and covers e5."
+          "san": "Nd2",
+          "hint": "Bring out the knight from the queenside first.",
+          "why": "Your knight supports the center and guards c4, a square Black’s pawn would like to push to. The other knight comes next."
         },
         {
           "san": "e6",
           "why": "Black locks in the c8 bishop."
         },
         {
-          "san": "Nbd2",
-          "hint": "Bring the other knight to its London square.",
-          "why": "You support the center and complete the usual setup."
+          "san": "Ngf3",
+          "hint": "Now bring out the other knight, to its usual square.",
+          "why": "You cover e5 and complete the usual London setup."
         },
         {
           "san": "Be7",

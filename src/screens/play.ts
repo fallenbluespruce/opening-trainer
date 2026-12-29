@@ -183,7 +183,7 @@ export function play(o: Options) {
     }
 
     ready()
-    if (punish) ui.say('', 'Punish the mistake', `${before!.san} was a mistake. What’s your best reply?`)
+    if (punish) ui.say('', 'Punish the mistake', `Your opponent has gone wrong, and just played ${before!.san}. What’s your best reply?`)
     else if (practice.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
     else if (hints) ui.say('', 'Your move', step.hint)
     else ui.say('', 'Your move', before ? `Your opponent played ${moveLabel(before)}.` : `Start the ${openings[practice.round.line.opening].name}.`, praise ? h('p', { class: 'small' }, praise) : null)
