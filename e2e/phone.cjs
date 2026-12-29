@@ -1,5 +1,5 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
-// PART=lines, drill, session, quiz, games, review or bot runs one part of it.
+// PART=lines, drill, session, quiz, games, review, bot or labels runs one part of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
@@ -53,6 +53,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     if (!PART || PART === 'games') { await games(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'review') { await reviews(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'bot') { await bot(); await page.evaluate(() => localStorage.clear()); await page.reload() }
+    if (!PART || PART === 'labels') { await labels(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'session') await session()
     if (!PART || PART === 'lines') await linesAndOffline()
     if (!PART || PART === 'drill') await drill()
@@ -166,6 +167,33 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.getByRole('button', { name: 'Close' }).click()
     await page.getByText('Why question.').first().waitFor()
     await page.getByRole('button', { name: 'Back to home' }).click()
+    }
+
+    // Every part of a lesson says what it is for, and a variation says what makes it different.
+    async function labels() {
+    const bar = (label, line) => page.waitForFunction(([a, b]) => document.querySelector('.where h1')?.textContent === a && document.querySelector('.where small')?.textContent === b, [label, line])
+    await page.getByRole('button', { name: '5 min' }).click(); await click('Start')
+    await bar('New moves', 'Italian Game, Main line: 3…Bc5'); await shot('lab-new')
+    for (let i = 0; i < 7; i++) await click('Next')
+    await click('Now play it yourself')
+    await bar('Your turn, with hints', 'Italian Game, Main line: 3…Bc5'); await shot('lab-hints')
+    const four = [['e2', 'e4', 'Claim'], ['g1', 'f3', 'Develop'], ['f1', 'c4', 'weakest'], ['c2', 'c3', 'small pawn']]
+    for (const [a, b, hint] of four) { await page.locator('.message p', { hasText: hint }).waitFor(); await tap(a, b) }
+    await bar('Same moves, from memory', 'Italian Game')
+    await page.getByText('Repetition for practice').waitFor(); await shot('lab-memory')
+    await tap('e2', 'e4'); await page.locator('.message p', { hasText: '1… e5' }).waitFor(); await tap('g1', 'f3')
+    await page.locator('.message p', { hasText: '2… Nc6' }).waitFor(); await tap('f1', 'c4')
+    await bar('Same moves, from memory', 'Italian Game, Main line: 3…Bc5') // named once Black has shown it
+    await click('Close'); await click('Back to home')
+
+    await page.getByText('Choose what to practice').first().click(); await page.getByRole('button', { name: 'Two Knights' }).click()
+    await bar('New variation', 'Italian Game, Two Knights: 3…Nf6')
+    await page.getByText('until Black plays 3… Nf6 instead of 3… Bc5').waitFor(); await page.waitForTimeout(300); await shot('lab-variation')
+    while (!(await page.getByRole('button', { name: 'Now play it yourself' }).count())) await click('Next')
+    await click('Now play it yourself')
+    for (const [a, b, hint] of four.slice(0, 3)) { await page.locator('.message p', { hasText: hint }).waitFor(); await tap(a, b) }
+    await page.getByText('Black played 3… Nf6 instead of 3… Bc5. You’re now in “Two Knights: 3…Nf6”.').waitFor(); await page.waitForTimeout(300); await shot('lab-split')
+    await click('Close')
     }
 
     // Learn a line, then play it out against the bot: offline, interrupted, continued, taken back and reviewed.

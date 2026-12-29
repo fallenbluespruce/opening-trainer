@@ -31,10 +31,12 @@ export function exercise(title: string, board: HTMLElement, onExit: () => void) 
   const bar = h('i')
   const message = h('div', { class: 'message', 'aria-live': 'polite' })
   const actions = h('div', { class: 'actions' })
+  const heading = h('h1', {}, title)
+  const detail = h('small')
   const el = h(
     'main',
     { class: 'exercise' },
-    h('header', {}, h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', onclick: onExit }, '✕'), h('h1', {}, title)),
+    h('header', {}, h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', onclick: onExit }, '✕'), h('div', { class: 'where' }, heading, detail)),
     h('div', { class: 'progress' }, bar),
     board,
     message,
@@ -42,6 +44,11 @@ export function exercise(title: string, board: HTMLElement, onExit: () => void) 
   )
   return {
     el,
+    /** What this part is for, and which line it belongs to. */
+    where(label: string, line: string) {
+      heading.textContent = label
+      detail.textContent = line
+    },
     progress: (n: number) => (bar.style.width = `${Math.round(n * 100)}%`),
     say(tone: '' | 'good' | 'bad', heading: string, ...body: Child[]) {
       message.className = `message ${tone}`

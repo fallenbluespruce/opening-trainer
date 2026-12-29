@@ -14,7 +14,10 @@ const FOCUS_LIMIT = 4
 /** A pause longer than this doesn't use up session time. */
 const LONGEST_PAUSE = 30_000
 /** Don't start teaching with less time than this left. */
-const TEACHING_TIME = 60_000
+const TEACHING_TIME = 90_000
+
+/** Don't start another round with less time than this left. */
+const LAST_ROUND = 15_000
 
 interface Options {
   /** The unlocked openings, in learning order. */
@@ -65,7 +68,7 @@ export class Session extends Practice {
     this.next()
   }
 
-  protected touch() {
+  touch() {
     const t = this.now()
     this.active += Math.min(Math.max(0, t - this.lastTouch), LONGEST_PAUSE)
     this.lastTouch = t
@@ -87,8 +90,9 @@ export class Session extends Practice {
   }
 
   protected pick(): Round | undefined {
-    if (this.timeLeft <= 0) return undefined
-    return this.review() ?? this.recall() ?? this.extra() ?? (this.taught < this.limit ? this.teach() : undefined) ?? this.practice(false) ?? this.teach() ?? this.practice(true)
+    if (this.timeLeft <= LAST_ROUND) return undefined
+    // New moves are played from memory right after learning them. Teaching only starts when no review is due.
+    return this.recall() ?? this.review() ?? this.extra() ?? (this.taught < this.limit ? this.teach() : undefined) ?? this.practice(false) ?? this.teach() ?? this.practice(true)
   }
 
   private card = (line: Line, ply: number) => this.o.cards()[line.steps[ply].card]
@@ -123,11 +127,13 @@ export class Session extends Practice {
     let to = from
     for (let i = from - 2; i >= from - 4 && i >= 0; i -= 2) if (due(line, i)) from = i
     for (let i = to + 2; i <= to + 4 && i < line.steps.length; i += 2) if (due(line, i)) to = i
-    return { line, start: Math.max(0, from - 1), end: to + 1, mode: 'recall' }
+    return { line, start: Math.max(0, from - 1), end: to + 1, mode: 'recall', purpose: first < 0 ? 'games' : 'due' }
   }
 
   private recall() {
     const r = this.recallNext
+    // This counts as practice, so the next practice round picks another line if there is one.
+    if (r) this.counts.set(`${r.line.opening}/${r.line.id}`, (this.counts.get(`${r.line.opening}/${r.line.id}`) ?? 0) + 1)
     this.recallNext = undefined
     return r
   }
@@ -155,7 +161,7 @@ export class Session extends Practice {
     this.taught += plies.length
     this.taughtBy.set(line.opening, taught + plies.length)
     this.hintsNext = { line, start, end, mode: 'hints' }
-    this.recallNext = { line, start: 0, end, mode: 'recall' }
+    this.recallNext = { line, start: 0, end, mode: 'recall', purpose: 'again' }
     return { line, start, end, mode: 'teach' }
   }
 
@@ -214,7 +220,9 @@ export class Session extends Practice {
     const enough = known.length === 1 ? 1 : known.length * 2
     if (!known.length || (!endless && this.practiceRounds >= enough)) return undefined
     this.practiceRounds++
-    const line = pickLeastPlayed(known.map((k) => k.line), this.counts, this.rng)
-    return { line, start: 0, end: known.find((k) => k.line === line)!.end, mode: 'recall' }
+    // Not the line that was just on the board, unless it's the only one.
+    const others = known.filter((k) => k.line !== this.round?.line)
+    const line = pickLeastPlayed((others.length ? others : known).map((k) => k.line), this.counts, this.rng)
+    return { line, start: 0, end: known.find((k) => k.line === line)!.end, mode: 'recall', purpose: 'practice' }
   }
 }

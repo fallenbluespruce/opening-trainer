@@ -15,6 +15,11 @@ export interface Round {
    */
   mode: 'teach' | 'hints' | 'recall' | 'punish' | 'why'
   repeat?: boolean
+  /**
+   * Why a recall round comes up. again: right after learning it. due: a scheduled review.
+   * games: went wrong in a real game. practice: extra repetition.
+   */
+  purpose?: 'again' | 'due' | 'games' | 'practice'
 }
 
 export interface Missed {
@@ -49,7 +54,7 @@ export abstract class Practice {
     return undefined
   }
   /** Called on every sign of life, for timed practice. */
-  protected touch() {}
+  touch() {}
 
   get step(): Step | undefined {
     return this.roundOver ? undefined : this.round.line.steps[this.ply]
@@ -168,7 +173,7 @@ export class Drill extends Practice {
     if (this.roundsLeft === 0) return undefined
     this.roundsLeft--
     const line = pickLeastPlayed(this.lines, this.counts, this.rng)
-    return { line, start: 0, end: line.steps.length, mode: 'recall' }
+    return { line, start: 0, end: line.steps.length, mode: 'recall', purpose: 'practice' }
   }
   get progress() {
     if (this.done) return 1

@@ -84,7 +84,7 @@ export function gamesScreen(onExit: () => void, message = '') {
   const r = report(library.games, open)
   const habitRound = (m: MyHabit): Round => {
     const ply = m.line.steps.indexOf(m.step)
-    return { line: m.line, start: Math.max(0, ply - 1), end: ply + 1, mode: 'recall' }
+    return { line: m.line, start: Math.max(0, ply - 1), end: ply + 1, mode: 'recall', purpose: 'games' }
   }
   const practice = (list: MyHabit[]) => play({ title: 'From your games', practice: new Quiz(list.map(habitRound)), onExit: again, again: () => practice(list) })
   const { timeClass, ratings } = mainRatings(library.games)

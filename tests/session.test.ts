@@ -23,7 +23,7 @@ function run(cards: Cards, minutes: number, start: number, wrong: (key: string) 
     const { mode, line, start, end, repeat } = s.round
     const dueBefore = positions(lines).filter((id) => isDue(cards[id], now)).length
     log.push({ mode, line: line.id, opening: line.opening, start, end, repeat: !!repeat, dueBefore })
-    if (mode === 'teach') now += (end - start) * pause
+    if (mode === 'teach') for (let i = start; i < end; i++) (now += pause, s.touch())
     else
       while (!s.roundOver) {
         const step = s.step!
@@ -148,4 +148,27 @@ test('a line with trouble in real games is taught sooner, and higher levels wait
   expect(taught(session({}))).toBe('early-h6')
   expect(taught(session({ focus: () => ({ [lines[5].steps.at(-1)!.card]: 1 }) }))).toBe('nd4-trick')
   expect(taught(session({ level: 500 }))).toBeUndefined()
+})
+
+test('new moves are practiced from memory right away, and not announced as an old review', () => {
+  const cards: Cards = {}
+  const s = new Session({ openings: [italian], cards: () => cards, minutes: 5, now: () => start })
+  const seen: string[] = []
+  for (let i = 0; i < 3; i++) {
+    seen.push(`${s.round.mode} ${s.round.purpose ?? ''}`.trim())
+    if (s.round.mode === 'hints') for (const x of s.round.line.steps.slice(0, s.round.end)) if (x.mine) cards[x.card] = introduce(start)
+    while (!s.roundOver) s.advance()
+    s.next()
+  }
+  expect(seen).toEqual(['teach', 'hints', 'recall again'])
+})
+
+test('a line just played from memory isn’t repeated straight away once other lines are known', () => {
+  const { log } = run({}, 20, start)
+  const repeats = log.filter((r, i) => {
+    const before = log[i - 1]
+    const others = new Set(log.slice(0, i).map((x) => x.line)).size > 1
+    return others && r.mode === 'recall' && before?.mode === 'recall' && before.line === r.line && r.start === 0 && before.start === 0
+  })
+  expect(repeats).toEqual([])
 })

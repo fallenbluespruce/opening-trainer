@@ -197,3 +197,6 @@ label { font-weight: 650; }
 .plan { margin-top: 8px; }
 .plan summary { padding: 6px 0; }
 .wide.continue { margin-top: 10px; }
+.where { flex: 1; line-height: 1.2; }
+.where small { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.where small:empty { display: none; }

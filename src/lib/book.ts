@@ -72,6 +72,8 @@ export interface Line extends Omit<LineData, 'moves' | 'branch'> {
   side: Side
   /** Number of half-moves shared with the line this one branches from. */
   sharedPlies: number
+  /** For a variation: the opponent's move that starts it, and the usual one, such as "3… Nf6" and "3… Bc5". */
+  insteadOf?: { played: string; usual: string }
 }
 
 export interface Opening extends Omit<OpeningData, 'lines' | 'punish'> {
@@ -109,6 +111,7 @@ function play(moves: MoveData[], side: Side, where: string) {
 
 export function buildOpening(data: OpeningData): Opening {
   const raw = new Map<string, MoveData[]>()
+  const built = new Map<string, Line>()
   const lines = data.lines.map((line): Line => {
     let prefix: MoveData[] = []
     if (line.branch) {
@@ -122,7 +125,12 @@ export function buildOpening(data: OpeningData): Opening {
 
     const steps = play(moves, data.side, line.id)
     const { branch: _b, moves: _m, ...rest } = line
-    return { ...rest, opening: data.id, side: data.side, steps, sharedPlies: prefix.length }
+    const usual = _b && built.get(_b.from)!.steps[prefix.length]
+    const played = steps[prefix.length]
+    const insteadOf = usual && played && !played.mine && usual.san !== played.san ? { played: moveLabel(played), usual: moveLabel(usual) } : undefined
+    const out: Line = { ...rest, opening: data.id, side: data.side, steps, sharedPlies: prefix.length, insteadOf }
+    built.set(line.id, out)
+    return out
   })
   const punish = data.punish.map((p): Line => {
     const { setup, answer, why, hint, mistakes, ...rest } = p

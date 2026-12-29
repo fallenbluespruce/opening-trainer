@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { Board } from '../board.ts'
 import { analysis, openings } from '../content/index.ts'
 import { moveLabel, whyCard, type Step } from '../lib/book.ts'
+import { phase, split, whereAmI } from '../lib/guide.ts'
 import { judge } from '../lib/judge.ts'
 import { shuffle, type Practice } from '../lib/practice.ts'
 import type { Grade } from '../lib/schedule.ts'
@@ -30,8 +31,13 @@ export function play(o: Options) {
 
   const last = (): Step | undefined => practice.round.line.steps[practice.ply - 1]
 
+  /** Keep the top bar in step with the lesson. */
+  const where = () => ui.where(phase(practice.round).label, whereAmI(practice.round, practice.ply, openings[practice.round.line.opening]))
+  const them = () => (practice.round.line.side === 'white' ? 'Black' : 'White')
+
   function startRound() {
     if (practice.done) return finish()
+    where()
     board.face(practice.round.line.side)
     ui.el.classList.toggle('quiz', practice.round.mode === 'why')
     if (practice.round.mode === 'teach') teach()
@@ -52,11 +58,13 @@ export function play(o: Options) {
     let shown = start // half-moves currently on the board
 
     function draw() {
+      practice.touch() // reading through the moves counts as session time
       const step = line.steps[shown - 1]
       board.show(step?.fenAfter ?? line.steps[0].fen, step)
       ui.progress(practice.progress)
       if (shown === start) {
-        const from = start ? `You already know the moves so far. Now for what comes after ${moveLabel(step)}.` : 'Tap Next to see each move and why it’s played.'
+        const variation = split(line)
+        const from = variation && start <= line.sharedPlies ? `The moves are the same as before, until ${them()} plays ${variation}.` : start ? `You already know the moves so far. Now for what comes after ${moveLabel(step)}.` : 'Tap Next to see each move and why it’s played.'
         ui.say('', line.name, line.summary, from)
       } else {
         if (step.mine) board.arrows([{ from: step.from, to: step.to, color: 'green' }])
@@ -103,6 +111,7 @@ export function play(o: Options) {
 
   function turn(praise?: string) {
     ui.progress(practice.progress)
+    where()
     if (practice.roundOver) return roundEnd()
     const step = practice.step!
     if (step.mine) return ask(step, praise)
@@ -121,6 +130,11 @@ export function play(o: Options) {
     const isNew = !progress.cards[id]
     const before = last()
     const hints = practice.round.mode === 'hints'
+    const { round, ply } = practice
+    // At the start of a part: what it is for. At the start of a variation: what makes it different.
+    const goal = ply <= round.start + 1 && !punish && !round.repeat ? phase(round).goal : null
+    const variation = ply === round.line.sharedPlies + 1 ? split(round.line) : undefined
+    const theirs = before && (variation ? `${them()} played ${variation}. You’re now in “${round.line.name}”.` : `Your opponent played ${moveLabel(before)}.`)
     let missed = false
     let hinted = false
     let forced = false // the answer is showing, and the learner has to play it
@@ -185,8 +199,8 @@ export function play(o: Options) {
     ready()
     if (punish) ui.say('', 'Punish the mistake', `Your opponent has gone wrong, and just played ${before!.san}. What’s your best reply?`)
     else if (practice.round.repeat) ui.say('', 'Try this one again', 'You missed this position earlier. What do you play?')
-    else if (hints) ui.say('', 'Your move', step.hint)
-    else ui.say('', 'Your move', before ? `Your opponent played ${moveLabel(before)}.` : `Start the ${openings[practice.round.line.opening].name}.`, praise ? h('p', { class: 'small' }, praise) : null)
+    else if (hints) ui.say('', 'Your move', step.hint, variation ? h('p', { class: 'small' }, theirs!) : goal && h('p', { class: 'small' }, goal))
+    else ui.say('', 'Your move', theirs || `Start the ${openings[round.line.opening].name}.`, goal ? h('p', { class: 'small' }, goal) : praise ? h('p', { class: 'small' }, praise) : null)
     ui.actions(hints ? null : button('Hint', hint), button('Show me', reveal))
   }
 
