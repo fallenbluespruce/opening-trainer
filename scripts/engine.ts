@@ -56,7 +56,7 @@ export class Engine {
     this.send(`position fen ${fen}`)
     const found = new Map<number, Scored>()
     const done = this.until('bestmove', (l) => {
-      const m = l.match(/^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+)(?! (?:lower|upper)bound).* pv (.+)$/)
+      const m = l.match(/^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?pv (.+)$/)
       if (m) found.set(+m[2], { depth: +m[1], cp: toCp(m[3], +m[4]), pv: m[5].split(' ') })
     })
     this.send(`go depth ${opts.depth}` + (opts.only ? ` searchmoves ${opts.only.join(' ')}` : ''))

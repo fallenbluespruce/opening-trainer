@@ -9,7 +9,7 @@ import { coreKnown, punished, standing, upcoming } from '../lib/stats.ts'
 import { progress, setMinutes, storageWorks, unlock } from '../lib/store.ts'
 import { button, h, mount } from '../ui.ts'
 import { backupScreen } from './backup.ts'
-import { gamesScreen } from './games.ts'
+import { gamesScreen, reviewLast } from './games.ts'
 import { play } from './play.ts'
 
 /** The first opening is always open. Each next one opens when the one before is known, or by hand. */
@@ -100,6 +100,7 @@ export function home() {
       locked.length > 0 && h('ul', { class: 'locked' }, ...locked.map(({ o, i }) => lockedRow(o, ORDER[i - 1].name))),
       h('h2', {}, 'Your Chess.com games'),
       h('p', { class: 'small' }, library.username ? `${library.games.length} games imported. Training level: ${progress.level}.` : 'See where your real games leave the lines you’re learning, and practice those spots first.'),
+      library.games.length > 0 && button('Review my last game', () => reviewLast(home), 'wide'),
       button(library.username ? 'See what your games show' : 'Import my games', () => gamesScreen(home), 'wide games'),
       button('Back up or restore progress', () => backupScreen(home), 'quiet wide'),
       !storageWorks && h('p', { class: 'warning' }, 'This browser isn’t letting the app save, so your progress will be lost when you close it.')),

@@ -37,11 +37,13 @@ test('only talks about taking back when something was captured', () => {
 test('is gentle about safe moves that miss a big chance', () => {
   expect(judge(step('early-h6', 'e5'), 'Nc3', analysis)).toMatchObject({ kind: 'mistake', mild: true })
 })
-test('has a verdict and a legal reply for every possible move in every position', () => {
-  for (const line of opening.lines)
+test.each(['italian', 'caro-kann', 'slav', 'london'])('%s: has a verdict and a legal reply for every possible move in every position', (id) => {
+  const o = buildOpening(read(`${id}.json`))
+  const scores: Analysis = read(`analysis/${id}.json`)
+  for (const line of [...o.lines, ...o.punish.map((p) => ({ ...p, steps: p.steps.slice(-1) }))])
     for (const s of line.steps.filter((s) => s.mine))
       for (const san of new Chess(s.fen).moves()) {
-        const v = judge(s, san, analysis)
+        const v = judge(s, san, scores)
         if (v.kind !== 'mistake') continue
         expect(v.reply, `${line.id} ${san}`).toBeDefined()
         expect(v.text).not.toContain('That isn’t the move')

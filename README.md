@@ -27,6 +27,12 @@ Every position has its own card (`src/lib/schedule.ts`). Right answers move the 
 turns ratings into a training level. Games the player abandoned are skipped; losses on time count.
 Imported games are stored on the device, separately from progress, so a failed import can't harm it.
 
+## Game review
+
+`src/lib/review.ts` labels moves from Stockfish scores, `engine.ts` runs the lite Stockfish build in a
+worker, and `reviews.ts` remembers finished analyses. Winning chances and accuracy use Lichess's
+published formulas; the label limits follow Chess.com's published ones.
+
 ## Adding chess content
 
 Each opening is one file in `src/content`. A line lists its moves with a `why` and a `hint` for

@@ -88,7 +88,7 @@ describe('finding who left the line first', () => {
   })
   test('my opponent', () => {
     expect(findDeparture(game('e4 e5 Nf3 Nc6 Bc4 g6 d3 Bg7'), [italian])).toMatchObject({ by: 'opponent', played: 'g6', ply: 5 })
-    expect(findDeparture(game('e4 c5 Nf3'), [italian])).toMatchObject({ by: 'opponent', played: 'c5', ply: 1 })
+    expect(findDeparture(game('e4 d5 exd5'), [italian])).toMatchObject({ by: 'opponent', played: 'd5', ply: 1 })
   })
   test('nobody', () => {
     const line = (o: typeof italian) => o.lines[0].steps.map((s) => s.san).join(' ')
@@ -113,14 +113,14 @@ test('the report counts habits and suggests frequent uncovered replies', () => {
   const games = [
     ...[1, 2, 3].map((n) => game('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5', { n })),
     game('e4 e5 Nf3 Nc6 Bc4 Nf6 Nc3 Bc5', { n: 4 }),
-    ...[5, 6].map((n) => game('e4 c5 Nf3 d6', { n })),
+    ...[5, 6].map((n) => game('e4 d5 exd5 Qxd5', { n })),
     game('e4 e5 Nf3 Nc6 Bc4 g6', { n: 7 }),
   ]
   const r = report(games, [italian])
   expect(r.games).toBe(7)
   expect(r.mine).toHaveLength(1)
   expect(r.mine[0]).toMatchObject({ count: 4, step: { san: 'd3' }, played: [{ san: 'Ng5', count: 3 }, { san: 'Nc3', count: 1 }] })
-  expect(r.gaps).toMatchObject([{ san: 'c5', count: 2, moves: '1. e4' }]) // …g6 came up only once
+  expect(r.gaps).toMatchObject([{ san: 'd5', count: 2, moves: '1. e4' }]) // …g6 came up only once
 })
 
 test('importing again adds only new games', () => {

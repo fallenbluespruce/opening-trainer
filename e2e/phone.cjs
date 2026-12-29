@@ -1,5 +1,5 @@
 // Plays through the built app in a phone-sized browser. Run: npm run build && npm run test:phone
-// PART=lines, session, quiz or games runs one part of it.
+// PART=lines, drill, session, quiz, games or review runs one part of it.
 const { chromium, devices } = require('playwright')
 const assert = require('node:assert')
 const { spawn } = require('node:child_process')
@@ -51,8 +51,10 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.goto(url)
     if (!PART || PART === 'quiz') { await quizzes(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'games') { await games(); await page.evaluate(() => localStorage.clear()); await page.reload() }
+    if (!PART || PART === 'review') { await reviews(); await page.evaluate(() => localStorage.clear()); await page.reload() }
     if (!PART || PART === 'session') await session()
     if (!PART || PART === 'lines') await linesAndOffline()
+    if (!PART || PART === 'drill') await drill()
     assert.deepEqual(errors.filter((e) => !/ERR_INTERNET|Failed to load/.test(e)), [])
     console.log('Phone test passed:', PART || 'all')
 
@@ -91,7 +93,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     const saved = await page.evaluate(() => localStorage.getItem('opening-trainer'))
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await page.getByText('33 new').waitFor()
+    await page.getByText(/^\d\d new$/).first().waitFor()
     await page.getByRole('button', { name: 'Back up or restore' }).click()
     await page.evaluate(() => { navigator.canShare = undefined })
     const [download] = await Promise.all([page.waitForEvent('download'), click('Save a backup file')])
@@ -165,6 +167,50 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await page.getByRole('button', { name: 'Back to home' }).click()
     }
 
+    // Paste a lost game, review it with the real engine, and fix a mistake, all offline.
+    async function reviews() {
+    await page.evaluate(() => navigator.serviceWorker?.ready)
+    await page.reload()
+    await page.waitForFunction(() => navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    await click('Import my games')
+    await page.getByText('Paste a game to review').click()
+    await page.fill('#pgn', 'nonsense'); await click('I was White')
+    await page.getByText('doesn’t look like a complete game').waitFor()
+    await page.fill('#pgn', '[White "Me"]\n[Black "Rival"]\n[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1')
+    await click('I was White')
+    const t = Date.now()
+    await page.getByText('You lost').waitFor({ timeout: 40000 })
+    console.log('review took', Date.now() - t, 'ms')
+    await shot('review')
+    await page.evaluate(() => scrollTo(0, 560)); await shot('review2')
+    await page.evaluate(() => scrollTo(0, 1250)); await shot('review3')
+    await click('Walk through the game')
+    await heading('The start of the game')
+    for (let i = 0; i < 7; i++) await click('Next')
+    await heading('4. Nxe5'); await page.waitForTimeout(300); await shot('walk')
+    const g = await page.locator('.chart').boundingBox()
+    await page.touchscreen.tap(g.x + g.width - 3, g.y + 20)
+    await heading('7… Nf3#'); await page.waitForTimeout(300)
+    await click('Back'); await heading(/7. Be2: (blunder|mistake)/); await page.waitForTimeout(300); await shot('walk2')
+    await click('Fix it')
+    await heading('What would be better?')
+    await tap('c4', 'e2')
+    await heading('what you played in the game'); await page.getByText('Your opponent’s best reply').waitFor(); await page.waitForTimeout(300); await shot('try-bad')
+    await click('Try again'); await tap('d1', 'e2')
+    await heading('Qe2 is the best move'); await shot('try-good')
+    await click('Play on'); await heading('Your move')
+    await click('Show me'); await heading('The best move is'); await click('Next'); await page.waitForTimeout(300); await shot('better-line')
+    await click('Try it'); await heading('Your move')
+    await click('Start over'); await heading('What would be better?')
+    await click('Close'); await heading(/7. Be2: (blunder|mistake)/)
+    await click('Close'); await page.getByText('You lost').waitFor()
+    await page.getByRole('button', { name: /^Fix your/ }).click(); await heading('What would be better?')
+    await click('Next mistake'); await heading('What would be better?')
+    await click('Close'); await click('Back'); await page.getByText('Paste a game to review').waitFor()
+    await context.setOffline(false)
+    }
+
     // Import from a pretend Chess.com: a failure first, then real-looking games.
     async function games() {
     const api = 'https://api.chess.com/pub/player/sampleplayer/games'
@@ -174,7 +220,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
       return { url: 'https://www.chess.com/game/live/' + n, end_time: 1790000000 + n * 86400, rated: true, rules: 'chess', time_class: 'rapid', pgn: c.pgn() + '\n', white: { username: 'SamplePlayer', rating, result: me }, black: { username: 'Rival' + n, rating: 650, result: 'win' } }
     }
     let up = false
-    let list = [one(1, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5'), one(2, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 h6', 'timeout'), one(3, 'e4 c5 Nf3 d6'), one(4, 'e4 c5 d4 cxd4'), one(5, 'e4 e5 Nf3 Nc6 Bc4 h6 Nxe5 Nxe5'), one(6, 'e4 e5 Nf3', 'abandoned')]
+    let list = [one(1, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5'), one(2, 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 h6', 'timeout'), one(3, 'e4 d5 exd5 Qxd5'), one(4, 'e4 d5 e5 Bf5'), one(5, 'e4 e5 Nf3 Nc6 Bc4 h6 Nxe5 Nxe5'), one(6, 'e4 e5 Nf3', 'abandoned')]
     await context.route('https://api.chess.com/**', (route) => {
       if (!up) return route.abort()
       const url = route.request().url()
@@ -195,7 +241,8 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     await shot('games')
     await page.evaluate(() => scrollTo(0, 900)); await shot('games2')
     await page.evaluate(() => scrollTo(0, 1800)); await shot('games3')
-    await click('Show the position'); await heading('Your opponents play 1… c5'); await page.waitForTimeout(250); await shot('gap')
+    await page.getByRole('button', { name: 'Review', exact: true }).first().click(); await page.getByText('5. Nxe5', { exact: false }).or(page.getByText('You lost')).first().waitFor({ timeout: 40000 }); await click('Back')
+    await click('Show the position'); await heading('Your opponents play 1… d5'); await page.waitForTimeout(250); await shot('gap')
     await click('Back')
     await page.getByRole('button', { name: 'Practice this' }).first().click()
     await page.locator('.message p', { hasText: '3… Nf6' }).waitFor()
@@ -259,14 +306,21 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
     // Everything still works, with progress kept, when the phone is offline.
     await page.evaluate(() => navigator.serviceWorker.ready)
     await page.waitForFunction(async () => (await caches.keys()).length > 0)
-    // From here on the opponent replies faster, to keep the test short.
+    await page.reload(); await context.setOffline(true); await page.reload()
+    await page.getByText('8 learning').waitFor()
+    await shot('home-after')
+    await context.setOffline(false); await page.evaluate(() => localStorage.clear()); await page.reload()
+    }
+
+    // Drill every line without a connection or a server, playing by the app's own prompts ("Show me").
+    async function drill() {
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.waitForFunction(async () => (await caches.keys()).length > 0)
+    // Pieces jump instead of sliding, and the opponent replies faster, to keep the test short.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, t, ...a) => wait(f, t === 550 || t === 1100 ? 50 : t, ...a) })
     await page.reload(); await context.setOffline(true); server.kill()
     await page.reload()
-    await page.getByText('8 learning').waitFor()
-    await shot('home-after')
-
-    // Drill all six lines, playing by reading the board from the app's own prompts ("Show me").
     await page.getByText('Choose what to practice').first().click(); await click('Drill all lines from memory')
     let n = 0
     const replies = new Set(), known = new Map()
@@ -281,7 +335,7 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
         await go.click(); continue
       }
       n++
-      await page.waitForTimeout(240) // let the pieces settle
+      await page.waitForTimeout(90) // let the pieces settle
       const position = await page.locator('cg-board piece').evaluateAll((p) => p.map((e) => e.className + e.style.transform).sort().join())
       if (known.has(position)) { for (const p of known.get(position)) await page.touchscreen.tap(...p); await page.waitForTimeout(60); continue }
       await show.click()
@@ -294,9 +348,9 @@ for (const l of content.lines) lines[l.id] = [...(l.branch ? lines[l.branch.from
       known.set(position, box)
       for (const p of box) await page.touchscreen.tap(...p)
       await page.waitForTimeout(60)
-      if (n > 120) throw new Error('the drill never ends')
+      if (n > 220) throw new Error('the drill never ends')
     }
-    assert.equal(replies.size, 6, 'every line came up')
+    assert.equal(replies.size, content.lines.length, 'every line came up')
     }
   } finally {
     await browser.close(); server.kill()

@@ -18,10 +18,10 @@ export const SOUND_LOSS = 50
 /** ...as long as they don't leave the player worse than this. */
 export const SOUND_FLOOR = -50
 
-const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
+export const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 
 /** Material balance for `color`. */
-function material(chess: Chess, color: 'w' | 'b') {
+export function material(chess: Chess, color: 'w' | 'b') {
   let total = 0
   for (const row of chess.board()) for (const sq of row) if (sq) total += VALUE[sq.type] * (sq.color === color ? 1 : -1)
   return total

@@ -2,7 +2,7 @@
 import { Board } from '../board.ts'
 import { analysis, openings } from '../content/index.ts'
 import { moveLabel } from '../lib/book.ts'
-import { ImportError, type Game } from '../lib/chesscom.ts'
+import { ImportError, pastedGame, type Game } from '../lib/chesscom.ts'
 import { departureText, movesText, report, type Gap, type MyHabit } from '../lib/deviations.ts'
 import { followRating, forgetGames, importGames, library } from '../lib/games.ts'
 import { judge } from '../lib/judge.ts'
@@ -13,8 +13,40 @@ import { Chess } from 'chess.js'
 import { button, exercise, h, mount } from '../ui.ts'
 import { openOpenings } from './home.ts'
 import { play } from './play.ts'
+import { reviewGame } from './review.ts'
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
+
+/** Look for a newer game first, then review the last one played. */
+export async function reviewLast(onExit: () => void) {
+  let left = false
+  const cancel = () => ((left = true), onExit())
+  mount(h('main', { class: 'home' }, h('h1', {}, 'Your last game'), h('p', { class: 'lead', role: 'status' }, 'Checking Chess.com for your newest game…'), button('Cancel', cancel, 'quiet wide')))
+  let note = ''
+  try {
+    await importGames(library.username, openOpenings())
+  } catch {
+    note = 'Chess.com couldn’t be reached, so this is the last game imported earlier.'
+  }
+  if (left) return
+  if (library.games[0]) reviewGame(library.games[0], onExit, note)
+  else gamesScreen(onExit, 'No games to review yet.')
+}
+
+/** Reviewing a game without the import. */
+function pasteBox(again: () => void) {
+  const text = h('textarea', { id: 'pgn', rows: 4, 'aria-describedby': 'pgn-help' })
+  const problem = h('p', { class: 'status', role: 'status' })
+  const go = (side: 'white' | 'black') => {
+    const game = pastedGame(text.value, side)
+    if (game) reviewGame(game, again)
+    else problem.textContent = 'That doesn’t look like a complete game. Copy the whole PGN and try again.'
+  }
+  return h('details', {}, h('summary', {}, 'Paste a game to review'),
+    h('p', { class: 'small', id: 'pgn-help' }, 'In Chess.com, open a finished game, tap Share, and copy the PGN (the game as text).'),
+    h('div', { class: 'stack' }, h('label', { for: 'pgn' }, 'The game’s PGN'), text,
+      h('div', { class: 'pair' }, button('I was White', () => go('white')), button('I was Black', () => go('black')))), problem)
+}
 
 export function gamesScreen(onExit: () => void, message = '') {
   const again = () => gamesScreen(onExit)
@@ -44,7 +76,7 @@ export function gamesScreen(onExit: () => void, message = '') {
     mount(h('main', { class: 'home' },
       h('h1', {}, 'Your games'),
       h('p', { class: 'lead' }, 'The app reads your public games from Chess.com. No password needed. Your username is saved only on this phone and sent only to Chess.com.'),
-      form, status, back))
+      form, status, pasteBox(again), back))
     return
   }
 
@@ -82,7 +114,8 @@ export function gamesScreen(onExit: () => void, message = '') {
     return h('section', {},
       h('b', {}, `${g.outcome === 'win' ? 'Won' : g.outcome === 'loss' ? 'Lost' : 'Drew'} as ${g.side === 'white' ? 'White' : 'Black'}`),
       h('small', {}, `${new Date(g.end).toLocaleDateString()}, against ${g.opponent.name}${Number.isFinite(g.opponent.rating) ? ` (${g.opponent.rating})` : ''}`),
-      h('p', {}, d ? departureText(d) : 'Not one of your openings.'))
+      h('p', {}, d ? departureText(d) : 'Not one of your openings.'),
+      button('Review', () => reviewGame(g, again)))
   }
 
   mount(h('main', { class: 'home summary' },
@@ -90,6 +123,7 @@ export function gamesScreen(onExit: () => void, message = '') {
     h('p', { class: 'lead' }, `${library.games.length} games by ${library.username}. ${r.games} of them used an opening you’re learning.`),
     h('div', { class: 'stack import' }, button('Check for new games', () => run(library.username), 'primary')),
     status,
+    library.games.length > 0 && h('div', { class: 'stack' }, button('Review my last game', () => reviewGame(library.games[0], again))),
 
     h('h2', {}, 'Where you leave the lines'),
     r.mine.length ? h('p', { class: 'small' }, 'These come up first in your sessions.') : h('p', {}, 'Nothing so far.'),
@@ -110,6 +144,7 @@ export function gamesScreen(onExit: () => void, message = '') {
 
     h('h2', {}, 'Recent games'),
     ...library.games.slice(0, 10).map(row),
+    pasteBox(again),
     button('Use another username', () => (forgetGames(), again()), 'quiet wide'),
     back))
 }

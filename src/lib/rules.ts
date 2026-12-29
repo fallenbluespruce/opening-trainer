@@ -12,7 +12,7 @@ export function structureProblems(data: OpeningData): string[] {
   }
   const out: string[] = []
   const n = opening.lines.length
-  if (n < 4 || n > 6) out.push(`expected 1 main line and 3-5 variations, found ${n} lines`)
+  if (n < 4 || n > 10) out.push(`expected 1 main line and 3-9 variations, found ${n} lines`)
   if (new Set(opening.lines.map((l) => l.id)).size !== n) out.push('two lines have the same id')
 
   if (opening.punish.length < 5) out.push(`only ${opening.punish.length} Punish positions, should be 5 or more`)

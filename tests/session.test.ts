@@ -101,7 +101,7 @@ test('getting called away does not use up the session', () => {
 test('five minutes a day teaches the whole opening, and it sticks', () => {
   const cards: Cards = {}
   for (let d = 0; d < 45; d++) run(cards, 5, start + d * DAY)
-  expect(standing(lines, cards)).toMatchObject({ known: 33, fresh: 0 })
+  expect(standing(lines, cards)).toMatchObject({ known: positions(lines).length, fresh: 0 })
 })
 
 test('Punish positions and Why questions are mixed in, never two in a row', () => {

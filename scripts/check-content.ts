@@ -51,7 +51,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
       const before = answer ? line.steps[ply - 1].fen : undefined
       const where = `${file} / ${line.id} / ${moveLabel(step)}`
       const deep = old?.deep[step.key]
-      if (old?.depth === DEPTH_ALL && old.positions[step.key] && deep?.san === step.san && deep.depth === DEPTH_BEST && (!answer || deep.gain !== undefined)) {
+      if (old?.depth === DEPTH_ALL && old.positions[step.key] && deep?.san === step.san && deep.depth === DEPTH_BEST && (!answer || deep.gain !== undefined) && Object.values(old.positions[step.key]).every((s) => !s.pv || s.pv.length)) {
         now.positions[step.key] = old.positions[step.key]
         now.deep[step.key] = deep
       }
@@ -71,6 +71,24 @@ function save(file: string) {
   writeFileSync(new URL(`analysis/${file}`, dir), JSON.stringify(saved.get(file)) + '\n')
 }
 
+/** Stockfish sometimes leaves out the reply to a bad move. Ask again, so the app can always show what goes wrong. */
+async function fillReplies(engine: Engine, fen: string, scores: Analysis['positions'][string]) {
+  let filled = 0
+  for (const [san, s] of Object.entries(scores)) {
+    if (!s.pv || s.pv.length) continue
+    const chess = new Chess(fen)
+    chess.move(san)
+    if (chess.isGameOver()) continue
+    const [reply] = await engine.analyse(chess.fen(), { depth: DEPTH_ALL })
+    const pv = toSan(chess.fen(), reply.pv.slice(0, 6))
+    let end = pv.length
+    while (end > 1 && pv[end - 1].includes('x')) end--
+    s.pv = pv.slice(0, end)
+    filled++
+  }
+  return filled
+}
+
 async function run(engine: Engine, { step, file, before }: Job) {
   const legal = new Chess(step.fen).moves({ verbose: true })
   const all = await engine.analyse(step.fen, { depth: DEPTH_ALL, multipv: legal.length })
@@ -86,6 +104,7 @@ async function run(engine: Engine, { step, file, before }: Job) {
       scores[pv[0]].pv = pv.slice(1, end)
     }
   }
+  await fillReplies(engine, step.fen, scores)
   const [top] = await engine.analyse(step.fen, { depth: DEPTH_BEST })
   const [ours] = await engine.analyse(step.fen, { depth: DEPTH_BEST, only: [step.from + step.to] })
   // The opponent's best score before the mistake, seen from their side, plus ours after it.

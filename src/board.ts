@@ -58,6 +58,13 @@ export class Board {
     this.api.setAutoShapes(list.map((a): DrawShape => ({ orig: a.from as Key, dest: a.to as Key | undefined, brush: a.color, modifiers: { lineWidth: 11 } })))
   }
 
+  /** Mark the last move with a small colored badge in the corner of its square. */
+  badge(square: string, icon: string, color: string) {
+    const html = `<g transform="translate(74,0)"><circle cx="13" cy="13" r="21" fill="${color}" stroke="#fff" stroke-width="2.5"/><text x="13" y="21" text-anchor="middle" font-size="23" font-weight="800" fill="#fff" font-family="system-ui">${icon}</text></g>`
+    this.api.state.dom.bounds.clear() // the size measured before the board was on the page is no use
+    this.api.setAutoShapes([{ orig: square as Key, customSvg: { html } }])
+  }
+
   destroy() {
     this.api.destroy()
   }

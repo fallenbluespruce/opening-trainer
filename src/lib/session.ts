@@ -136,10 +136,11 @@ export class Session extends Practice {
     if (this.timeLeft < TEACHING_TIME) return undefined
     const freshIn = (line: Line) => [...line.steps.keys()].filter((i) => line.steps[i].mine && !this.card(line, i))
     // Core lines first. With several openings open, take turns, starting with the newest.
+    const playedTimes = (l: Line) => this.o.played?.[`${l.opening}/${l.id}`] ?? 0
     const open = this.o.openings
       .map((o, order) => {
         const trouble = (l: Line) => freshIn(l).reduce((sum, i) => sum + this.focusOn(l.steps[i].card), 0)
-        const lines = this.lines.filter((l) => l.opening === o.id && this.allowed(l) && freshIn(l).length).sort((a, b) => trouble(b) - trouble(a))
+        const lines = this.lines.filter((l) => l.opening === o.id && this.allowed(l) && freshIn(l).length).sort((a, b) => trouble(b) - trouble(a) || playedTimes(b) - playedTimes(a))
         return { order, line: lines.find((l) => l.core) ?? lines[0], taught: this.taughtBy.get(o.id) ?? 0 }
       })
       .filter((x) => x.line)

@@ -59,6 +59,34 @@ export function readGame(raw: any, username: string): Game | undefined {
   }
 }
 
+/** A game pasted as PGN text, the format Chess.com's share button gives. */
+export function pastedGame(text: string, side: Side): Game | undefined {
+  const chess = new Chess()
+  try {
+    chess.loadPgn(text.trim())
+  } catch {
+    return undefined
+  }
+  const moves = chess.history()
+  const tags = chess.getHeaders()
+  if (!moves.length || tags.SetUp === '1') return undefined
+  const other = side === 'white' ? 'Black' : 'White'
+  const won = tags.Result === '1-0' ? 'white' : tags.Result === '0-1' ? 'black' : undefined
+  return {
+    id: `pasted:${moves.join(' ')}`,
+    url: '',
+    side,
+    end: Date.now(),
+    timeClass: '',
+    rated: false,
+    rating: NaN,
+    opponent: { name: tags[other] && tags[other] !== '?' ? tags[other] : 'Opponent', rating: Number(tags[`${other}Elo`] || NaN) },
+    result: '',
+    outcome: !won ? 'draw' : won === side ? 'win' : 'loss',
+    moves,
+  }
+}
+
 async function getJson(url: string, get: Fetch) {
   let r: Response
   try {
